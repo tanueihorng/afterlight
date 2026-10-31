@@ -64,6 +64,9 @@ and citation correctness. Pick the cheapest model that gets them right.
 
 _Discussed 2026-10-27._
 
+**Shots.** `docs/vision-board/mediflex-reference-1.webp` … `-4.webp`. Kept on disk only and
+git-ignored: they are third-party work (© Aurex Living) and this repo is public.
+
 **Idea.** The user shared four reference shots of a hospital dashboard concept ("MediFlex",
 © Aurex Living 2026) as the direction Afterlight should grow towards: a large glass shell over a
 blurred landscape, pill navigation, a translucent 3D anatomy hero with a highlighted organ and a

@@ -31,3 +31,6 @@ app/scripts/debug-*.mjs
 
 # promo master (72 MB); the compressed promo/afterlight-intro-web.mp4 is committed
 promo/afterlight-intro.mp4
+
+# third-party design references (© their owners); local only, never committed
+docs/vision-board/
