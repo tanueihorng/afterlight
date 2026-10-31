@@ -1,7 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
-import type { Series } from "../lib/trends";
+import type { Series, TreatmentMarker } from "../lib/trends";
 import { formatDate } from "../lib/util";
-import { EYE_LABELS } from "../lib/models";
+import { EYE_LABELS, SOURCE_LABELS } from "../lib/models";
 
 /**
  * A small series chart, and the same data as a table.
@@ -15,9 +15,16 @@ import { EYE_LABELS } from "../lib/models";
 export default function Chart({
   series,
   height: minHeight = 160,
+  markers = [],
 }: {
   series: Series;
   height?: number;
+  /**
+   * Treatments and procedures on the time axis. Drawn as numbered dashed lines across the whole
+   * height, never on a value, and listed in words beneath: a marker says when something happened,
+   * not what it did to the readings.
+   */
+  markers?: TreatmentMarker[];
 }) {
   const id = useId();
   const points = series.points.filter((p) => p.numeric);
@@ -91,6 +98,27 @@ export default function Chart({
     return pad.top + norm * (height - pad.top - pad.bottom);
   };
 
+  // Only markers inside the span of the readings are drawn; every marker is still listed below.
+  const drawn = markers
+    .map((m, i) => ({ ...m, n: i + 1, t: new Date(m.date).getTime() }))
+    .filter((m) => m.t >= firstDate && m.t <= lastDate && lastDate > firstDate);
+  const markerX = (t: number) =>
+    pad.left + ((t - firstDate) / dateSpan) * (width - pad.left - pad.right);
+  // Markers closer together than a label is wide share one line and one label ("1–5"), so the
+  // numbers never print on top of each other.
+  const groups: { x: number; numbers: number[] }[] = [];
+  for (const m of drawn) {
+    const x = markerX(m.t);
+    const last = groups[groups.length - 1];
+    if (last && x - last.x < font * 2.2) last.numbers.push(m.n);
+    else groups.push({ x, numbers: [m.n] });
+  }
+  const groupLabel = (numbers: number[]) => {
+    const contiguous = numbers.every((n, i) => i === 0 || n === numbers[i - 1] + 1);
+    if (numbers.length === 1) return String(numbers[0]);
+    return contiguous ? `${numbers[0]}–${numbers[numbers.length - 1]}` : numbers.join(",");
+  };
+
   const clinic = points.filter((p) => p.provenance === "clinic");
   const home = points.filter((p) => p.provenance === "home");
 
@@ -133,6 +161,27 @@ export default function Chart({
               </g>
             );
           })}
+
+          {groups.map((g) => (
+            <g key={`m${g.numbers[0]}`} aria-hidden="true">
+              <line
+                x1={g.x}
+                x2={g.x}
+                y1={pad.top}
+                y2={height - pad.bottom}
+                stroke="var(--text-3)"
+                strokeDasharray="4 4"
+              />
+              <text
+                x={Math.min(g.x + 4, width - pad.right - font * 2.5)}
+                y={pad.top + font * 0.8}
+                fontSize={font * 0.85}
+                fill="var(--text-2)"
+              >
+                {groupLabel(g.numbers)}
+              </text>
+            </g>
+          ))}
 
           {/* Clinic readings joined; home checks left as separate marks. */}
           {clinic.length > 1 && (
@@ -200,7 +249,10 @@ export default function Chart({
             {series.points.map((p, i) => (
               <tr key={i}>
                 <td>{formatDate(p.date)}</td>
-                <td>{p.unit ? `${p.raw} ${p.unit}` : p.raw}</td>
+                <td>
+                  {p.unit ? `${p.raw} ${p.unit}` : p.raw}
+                  {p.written && p.written !== p.raw ? ` (written as ${p.written})` : ""}
+                </td>
                 <td>
                   {p.howLabel ??
                     (p.provenance === "home" ? "Check done at home" : "Measured at a clinic")}
@@ -211,6 +263,26 @@ export default function Chart({
           </tbody>
         </table>
       </details>
+
+      {markers.length > 0 && (
+        <div className="chart-markers">
+          <p className="muted" style={{ fontSize: "var(--fs-sm)", margin: "4px 0" }}>
+            Numbered dashed lines mark when these happened. They show the date only.
+          </p>
+          <ol>
+            {markers.map((m, i) => (
+              <li key={i} value={i + 1}>
+                {formatDate(m.date)} — {m.label}{" "}
+                <span className="muted">({SOURCE_LABELS[m.source]})</span>
+                {(new Date(m.date).getTime() < firstDate ||
+                  new Date(m.date).getTime() > lastDate) && (
+                  <span className="muted"> · outside the dates of these readings</span>
+                )}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
 
       {home.length > 0 && clinic.length > 0 && (
         <p className="muted" style={{ fontSize: "var(--fs-sm)" }}>

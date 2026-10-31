@@ -9,11 +9,14 @@ export default function RetinaDiagram({
   eye = "right",
   labels = true,
   width = 420,
+  ariaLabel,
 }: {
   state: RetinaState;
   eye?: "right" | "left";
   labels?: boolean;
   width?: number;
+  /** Replaces the default description where naming the state would mislead, e.g. beside a record. */
+  ariaLabel?: string;
 }) {
   // The nasal/temporal flip is the only difference between the two eyes here.
   const flip = eye === "left";
@@ -28,7 +31,9 @@ export default function RetinaDiagram({
       width={width}
       style={{ maxWidth: "100%", height: "auto", display: "block" }}
       role="img"
-      aria-label={`Schematic cross-section of a ${eye} eye showing: ${state.replace(/_/g, " ")}`}
+      aria-label={
+        ariaLabel ?? `Schematic cross-section of a ${eye} eye showing: ${state.replace(/_/g, " ")}`
+      }
     >
       <g transform={flip ? "translate(470,0) scale(-1,1)" : undefined}>
         <g transform="translate(35,0)">

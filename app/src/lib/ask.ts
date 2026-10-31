@@ -391,8 +391,25 @@ export function askRecords(data: AllData, rawQuestion: string): AskAnswer {
   }
 
   // ---- 8. Measurement trends ("what is my eye pressure") ------------------
-  if (/(pressure|iop|acuity|thickness|measurement)/.test(q)) {
-    const kind = /pressure|iop/.test(q) ? "iop" : /acuity/.test(q) ? "visual_acuity" : /thickness|cct/.test(q) ? "cct" : undefined;
+  if (/(pressure|iop|acuity|thickness|measurement|heart rate|pulse|oxygen|spo2|vo2)/.test(q)) {
+    // Blood pressure is checked before "pressure" alone, which in an eye record means IOP.
+    const kind: MeasurementKind | undefined = /blood pressure|\bbp\b/.test(q)
+      ? "blood_pressure"
+      : /resting heart rate|resting pulse/.test(q)
+        ? "resting_heart_rate"
+        : /heart rate|pulse/.test(q)
+          ? "heart_rate"
+          : /oxygen|spo2/.test(q)
+            ? "spo2"
+            : /vo2/.test(q)
+              ? "vo2_max"
+              : /pressure|iop/.test(q)
+                ? "iop"
+                : /acuity/.test(q)
+                  ? "visual_acuity"
+                  : /thickness|cct/.test(q)
+                    ? "cct"
+                    : undefined;
     const list = data.measurements
       .filter((m) => m.source_type !== "document_extracted" || m.confirmed === true)
       .filter((m) => (kind ? m.kind === kind : true))
@@ -565,6 +582,8 @@ function lastIntent(data: AllData, q: string, parsed: ReturnType<typeof parseQue
 }
 
 function trendIntent(data: AllData, q: string, parsed: ReturnType<typeof parseQuery>): AskAnswer | null {
+  // Readings that are not about one eye are answered by the measurement list, not a per-eye trend.
+  if (/blood pressure|\bbp\b|heart rate|pulse|oxygen|spo2|vo2/.test(q)) return null;
   const kind = /pressure|iop/.test(q)
     ? "iop"
     : /acuity|vision/.test(q)

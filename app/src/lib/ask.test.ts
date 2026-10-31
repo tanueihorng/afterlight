@@ -399,3 +399,24 @@ describe("askRecords — keyword fallback", () => {
     expect(askRecords(data, "What do I have recorded?").found).toBe(false);
   });
 });
+
+describe("askRecords — blood pressure is not eye pressure", () => {
+  const data = anAllData({
+    measurements: [
+      aMeasurement({ kind: "iop", value: "18", unit: "mmHg", eye: "right", date: "2026-09-01" }),
+      aMeasurement({ kind: "blood_pressure", value: "128/82", unit: "mmHg", eye: "not_applicable", date: "2026-09-02" }),
+    ],
+  });
+
+  it("answers a blood pressure question with blood pressure only", () => {
+    const text = askRecords(data, "What is my blood pressure?").lines.join(" ");
+    expect(text).toMatch(/128\/82/);
+    expect(text).not.toMatch(/\b18\b/);
+  });
+
+  it("still answers an eye pressure question with eye pressure only", () => {
+    const text = askRecords(data, "What is my eye pressure?").lines.join(" ");
+    expect(text).toMatch(/18/);
+    expect(text).not.toMatch(/128\/82/);
+  });
+});

@@ -27,6 +27,7 @@ import DisplaySettings from "../components/DisplaySettings";
 import ConditionProfiles from "../components/ConditionProfiles";
 import { formatDate, isoToDateOnly } from "../lib/util";
 import { t } from "../lib/i18n";
+import { BODY_SYSTEMS, SYSTEM_LABELS, trackedSystems } from "../lib/body";
 import { CHANGELOG, CURRENT_RELEASE, VERSION } from "../lib/changelog";
 
 const REPO_URL = "https://github.com/tanueihorng/afterlight";
@@ -129,6 +130,8 @@ export default function Settings() {
       <DisplaySettings />
 
       <ConditionProfiles />
+
+      <TrackedSystems />
 
       <section className="card">
         <div className="card-title">Demo data</div>
@@ -561,6 +564,39 @@ function AboutSection() {
         MIT licensed. Built with React and Three.js, both MIT licensed. No other runtime
         dependencies, no fonts or code loaded from anywhere else.
       </p>
+    </section>
+  );
+}
+
+/** Which parts of the body the record covers. The eyes are always on; others are the person's choice. */
+function TrackedSystems() {
+  const store = useStore();
+  const tracked = trackedSystems(store.meta);
+  return (
+    <section className="card" aria-labelledby="tracked-systems-title">
+      <h2 className="card-title" id="tracked-systems-title">
+        {t("settings.systems_title")}
+      </h2>
+      <p className="muted" style={{ marginTop: 0 }}>
+        {t("settings.systems_intro")}
+      </p>
+      {BODY_SYSTEMS.map((system) => (
+        <div className="check-row" key={system}>
+          <input
+            id={`track-${system}`}
+            type="checkbox"
+            checked={tracked.includes(system)}
+            disabled={system === "eyes"}
+            onChange={(e) => {
+              const next = new Set(tracked);
+              if (e.target.checked) next.add(system);
+              else next.delete(system);
+              void store.setMeta({ tracked_systems: BODY_SYSTEMS.filter((s) => next.has(s)) });
+            }}
+          />
+          <label htmlFor={`track-${system}`}>{SYSTEM_LABELS[system]}</label>
+        </div>
+      ))}
     </section>
   );
 }

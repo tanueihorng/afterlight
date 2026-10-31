@@ -3467,3 +3467,193 @@ a:hover {
 .chart-box svg {
   display: block;
 }
+
+/* ---------- overview: hero + rail, in the vision-board layout ---------- */
+
+.ov-systems {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 999px;
+  margin: 4px 0 18px;
+}
+
+.ov-systems button {
+  min-height: var(--target);
+  padding: 0 18px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.ov-systems button[aria-pressed="true"] {
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+.ov {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.ov-main {
+  display: grid;
+  /* A sized track, or the chart's drawn width props the column open on a phone. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+}
+
+.ov-main > .card {
+  margin: 0;
+}
+
+.ov-hero-figure {
+  display: flex;
+  justify-content: center;
+  margin: 4px 0 14px;
+}
+
+.ov-big {
+  display: grid;
+  gap: 8px;
+  margin: 6px 0 14px;
+}
+
+.ov-big-value {
+  font-family: var(--font-display);
+  font-size: var(--fs-3xl);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.ov-big-value small,
+.ov-card-value small {
+  font-size: var(--fs-md);
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.ov-chart .dash-head {
+  flex-wrap: wrap;
+}
+
+.ov-pick {
+  max-width: 100%;
+}
+
+.ov-pick select {
+  min-height: var(--target);
+  max-width: 100%;
+}
+
+.ov-rail {
+  min-width: 0;
+}
+
+.ov-rail-title {
+  font-size: var(--fs-lg);
+  margin: 0 0 10px 4px;
+}
+
+.ov-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.ov-card {
+  width: 100%;
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  text-align: left;
+  padding: 16px 18px;
+  border-radius: var(--radius-sm);
+  background: var(--glass);
+  border: 1px solid var(--glass-edge);
+  box-shadow: inset 0 1px 0 var(--glass-hi);
+  color: var(--text);
+  font: inherit;
+  min-height: var(--target);
+}
+
+button.ov-card {
+  cursor: pointer;
+}
+
+button.ov-card:hover {
+  background: var(--accent-soft);
+}
+
+.ov-card.missing {
+  background: transparent;
+  border: 1.5px dashed var(--border);
+  box-shadow: none;
+}
+
+.ov-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ov-card-label {
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.ov-card-value {
+  font-family: var(--font-display);
+  font-size: var(--fs-2xl);
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.ov-card.missing .ov-card-value {
+  font-size: var(--fs-lg);
+  color: var(--text-2);
+}
+
+.ov-card-meta {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ov-spark {
+  width: 100%;
+  max-width: 220px;
+  height: 28px;
+  color: var(--text-2);
+}
+
+.chart-markers ol {
+  margin: 4px 0 0;
+  padding-left: 1.6em;
+  font-size: var(--fs-sm);
+}
+
+@media (max-width: 960px) {
+  .ov {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

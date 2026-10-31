@@ -82,6 +82,7 @@ const PATHS = {
       <circle cx="19" cy="12" r="1.6" fill="currentColor" />
     </>
   ),
+  overview: <path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z" />,
   check: <path d="M20 6 9 17l-5-5" />,
   plus: <path d="M12 5v14M5 12h14" />,
   pen: <path d="M16 3.5 20.5 8 8 20.5H3.5V16z" />,

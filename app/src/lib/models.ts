@@ -3,6 +3,9 @@
 
 export type Eye = "right" | "left" | "both" | "not_applicable";
 
+/** A part of the body the record can cover. The eyes are the first; others are added one at a time. */
+export type BodySystem = "eyes" | "heart";
+
 export type SourceType =
   | "patient_reported"
   | "patient_drawn"
@@ -295,6 +298,8 @@ export interface Medication {
   prescribed_by?: string;
   reason?: string;
   notes?: string;
+  /** Which part of the body this treats; absent means the eyes, as every record before it did. */
+  body_system?: BodySystem;
   /** A prescribed medication is clinician-documented; self-care is the person's own account. */
   source_type: SourceType;
   demo?: boolean;
@@ -344,6 +349,12 @@ export type MeasurementKind =
   | "axial_length"
   | "hba1c"
   | "blood_pressure"
+  | "resting_heart_rate"
+  | "heart_rate"
+  | "hrv_sdnn"
+  | "walking_heart_rate"
+  | "vo2_max"
+  | "spo2"
   | "other";
 
 export const MEASUREMENT_LABELS: Record<MeasurementKind, string> = {
@@ -357,6 +368,12 @@ export const MEASUREMENT_LABELS: Record<MeasurementKind, string> = {
   axial_length: "Axial length",
   hba1c: "HbA1c",
   blood_pressure: "Blood pressure",
+  resting_heart_rate: "Resting heart rate",
+  heart_rate: "Heart rate",
+  hrv_sdnn: "Heart rate variability (SDNN)",
+  walking_heart_rate: "Walking heart rate average",
+  vo2_max: "VO2 max",
+  spo2: "Blood oxygen",
   other: "Other",
 };
 
@@ -372,6 +389,12 @@ export const MEASUREMENT_UNITS: Record<MeasurementKind, string[]> = {
   axial_length: ["mm"],
   hba1c: ["mmol/mol", "%"],
   blood_pressure: ["mmHg"],
+  resting_heart_rate: ["bpm"],
+  heart_rate: ["bpm"],
+  hrv_sdnn: ["ms"],
+  walking_heart_rate: ["bpm"],
+  vo2_max: ["mL/kg/min"],
+  spo2: ["%"],
   other: [],
 };
 
@@ -643,6 +666,8 @@ export interface AppMeta {
   /** Multiplier on the whole type scale: 1, 1.25, 1.5 or 2. */
   type_scale?: number;
   reduced_motion?: boolean;
+  /** The parts of the body the person keeps a record of; absent means the eyes only. */
+  tracked_systems?: BodySystem[];
   /** Condition profiles chosen by the person. These shape prompts only — never a diagnosis. */
   condition_profiles?: string[];
   /** Cosmetic tuning of the 3D model so it resembles the person's own eyes. Not clinical data. */

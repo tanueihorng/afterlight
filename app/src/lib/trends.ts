@@ -10,8 +10,9 @@
 import type { AllData } from "./db";
 import { acuityForms } from "./acuity";
 import { select } from "./query";
-import type { Eye, LensType, MeasurementKind, SourceType } from "./models";
+import type { BodySystem, Eye, LensType, MeasurementKind, SourceType } from "./models";
 import { MEASUREMENT_LABELS, METHOD_LABELS } from "./models";
+import { kindsOf, systemOfKind, systemOfMedication } from "./body";
 import { formatDate, isoToDateOnly } from "./util";
 
 export interface SeriesPoint {
@@ -19,6 +20,8 @@ export interface SeriesPoint {
   value: number;
   /** As written by whoever recorded it, so the original is never lost. */
   raw: string;
+  /** The whole reading when `raw` is one part of it — "128/82" behind a systolic "128". */
+  written?: string;
   unit?: string;
   source: SourceType;
   /** Clinic-measured and patient-performed values are never plotted as one line. */
@@ -33,8 +36,11 @@ export interface SeriesPoint {
 /** Prescription components are charted alongside measurements but are not measurement kinds. */
 export type RxComponent = "sphere" | "cylinder";
 
+/** Blood pressure is written as one reading and drawn as its two numbers. */
+export type BpComponent = "systolic" | "diastolic";
+
 export interface Series {
-  kind: MeasurementKind | `rx_${RxComponent}`;
+  kind: MeasurementKind | `rx_${RxComponent}` | `bp_${BpComponent}`;
   label: string;
   eye: Eye;
   unit?: string;
@@ -117,6 +123,154 @@ export function allSeries(data: AllData, eyes: Eye[] = ["right", "left"]): Serie
     }
   }
   return out;
+}
+
+/* ------------------------------------------------- readings not about one eye */
+
+/** Readings usable as values: an extraction nobody has checked is not one yet. */
+function checkedRows(data: AllData, kind: MeasurementKind) {
+  return select(data, "measurements")
+    .type(kind)
+    .where((row) => row.source_type !== "document_extracted" || row.confirmed === true)
+    .order("asc")
+    .all();
+}
+
+/**
+ * A reading that belongs to the whole body rather than one eye — a heart rate, a blood oxygen —
+ * as one series whatever eye the form happened to record.
+ */
+export function bodySeries(data: AllData, kind: MeasurementKind): Series {
+  const points: SeriesPoint[] = checkedRows(data, kind).map((row) => {
+    const value = Number(row.value);
+    const numeric = row.value.trim() !== "" && Number.isFinite(value);
+    return {
+      date: isoToDateOnly(row.date),
+      value: numeric ? value : Number.NaN,
+      raw: row.value,
+      unit: row.unit,
+      source: row.source_type,
+      provenance: provenanceOf(row.source_type, row.method),
+      method: row.method ? METHOD_LABELS[row.method] : undefined,
+      numeric,
+    };
+  });
+  return {
+    kind,
+    label: MEASUREMENT_LABELS[kind],
+    eye: "not_applicable",
+    unit: points.find((p) => p.unit)?.unit,
+    points,
+    invertForDisplay: false,
+  };
+}
+
+/** "128/82", "128 / 82 mmHg" → [128, 82]. Anything else is not split, and not guessed at. */
+export function splitBloodPressure(raw: string): [number, number] | undefined {
+  const match = /^\s*(\d{2,3}(?:\.\d+)?)\s*\/\s*(\d{2,3}(?:\.\d+)?)\s*(?:mm\s*hg)?\s*$/i.exec(raw);
+  if (!match) return undefined;
+  return [Number(match[1]), Number(match[2])];
+}
+
+/**
+ * Blood pressure as two series, systolic then diastolic. Each point plots its own number and keeps
+ * the whole reading as it was written, so "128/82" is still what the table and the cards show.
+ */
+export function bloodPressureSeries(data: AllData): [Series, Series] {
+  const make = (component: BpComponent, index: 0 | 1): Series => {
+    const points: SeriesPoint[] = checkedRows(data, "blood_pressure").map((row) => {
+      const pair = splitBloodPressure(row.value);
+      return {
+        date: isoToDateOnly(row.date),
+        value: pair ? pair[index] : Number.NaN,
+        raw: pair ? String(pair[index]) : row.value,
+        written: row.value,
+        unit: row.unit ?? "mmHg",
+        source: row.source_type,
+        provenance: provenanceOf(row.source_type, row.method),
+        method: row.method ? METHOD_LABELS[row.method] : undefined,
+        numeric: !!pair,
+      };
+    });
+    return {
+      kind: `bp_${component}`,
+      label: `Blood pressure — ${component}`,
+      eye: "not_applicable",
+      unit: "mmHg",
+      points,
+      invertForDisplay: false,
+    };
+  };
+  return [make("systolic", 0), make("diastolic", 1)];
+}
+
+/**
+ * Every series with something recorded for one body system. The eyes keep their per-eye series;
+ * the heart's readings are one series each, and blood pressure is two.
+ */
+export function systemSeries(data: AllData, system: BodySystem): Series[] {
+  const recorded = new Set(data.measurements.map((m) => m.kind));
+  const kinds = kindsOf(system, [...recorded]);
+  if (system === "eyes") {
+    const out: Series[] = [];
+    for (const kind of kinds) {
+      for (const eye of ["right", "left"] as const) {
+        const series = seriesFor(data, kind, eye);
+        if (series.points.length > 0) out.push(series);
+      }
+    }
+    return out;
+  }
+  const out: Series[] = [];
+  for (const kind of kinds) {
+    if (kind === "blood_pressure") out.push(...bloodPressureSeries(data).filter((s) => s.points.length > 0));
+    else {
+      const series = bodySeries(data, kind);
+      if (series.points.length > 0) out.push(series);
+    }
+  }
+  return out;
+}
+
+/* ------------------------------------------------- treatment markers */
+
+/** Something that happened on a date, drawn on a chart's time axis. Never placed on a value. */
+export interface TreatmentMarker {
+  date: string;
+  label: string;
+  source: SourceType;
+}
+
+/** The body system a series belongs to. */
+export function systemOfSeries(series: Series): BodySystem {
+  if (series.kind.startsWith("bp_")) return "heart";
+  if (series.kind.startsWith("rx_")) return "eyes";
+  return systemOfKind(series.kind as MeasurementKind);
+}
+
+/**
+ * Procedures and medicine starts and stops that belong with a series: the same body system and,
+ * for the eyes, the same eye or both. Only dates and names — nothing about what they did.
+ */
+export function treatmentMarkers(data: AllData, series: Series): TreatmentMarker[] {
+  const system = systemOfSeries(series);
+  const eyeMatches = (eye: Eye) =>
+    system !== "eyes" || series.eye === "not_applicable" || eye === series.eye || eye === "both";
+  const out: TreatmentMarker[] = [];
+  if (system === "eyes") {
+    for (const p of data.procedures) {
+      if (!eyeMatches(p.eye)) continue;
+      out.push({ date: isoToDateOnly(p.date), label: p.procedure_type, source: p.source_type });
+    }
+  }
+  for (const m of data.medications) {
+    if (systemOfMedication(m) !== system || !eyeMatches(m.eye)) continue;
+    out.push({ date: isoToDateOnly(m.start_date), label: `Started ${m.name}`, source: m.source_type });
+    if (m.end_date) {
+      out.push({ date: isoToDateOnly(m.end_date), label: `Stopped ${m.name}`, source: m.source_type });
+    }
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date) || a.label.localeCompare(b.label));
 }
 
 /** Signed the way a prescription is written, so "+1.25" never reads as "1.25". */

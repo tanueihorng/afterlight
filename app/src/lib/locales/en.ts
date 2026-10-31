@@ -79,6 +79,32 @@ export const EN = {
   "nav.appointments": "Appointments",
   "nav.visualize": "Visualize",
   "nav.settings": "Settings",
+  "nav.overview": "Overview",
+  "settings.systems_title": "Parts of the body you keep a record of",
+  "settings.systems_intro":
+    "Afterlight began with the eyes. Choose anything else you want to record; what you leave off never appears. Turning one off hides it and keeps everything already recorded.",
+  "overview.title": "Overview",
+  "overview.sub":
+    "What you track, as it was recorded: the latest value, its date and who recorded it, with your own earlier values. Afterlight does not say whether a value is good or bad. That is for your clinician.",
+  "overview.systems": "Part of the body",
+  "overview.tracking": "What you're tracking",
+  "overview.not_recorded": "Not recorded",
+  "overview.nothing_yet": "Nothing in the record yet",
+  "overview.readings": "{n} readings",
+  "overview.reading": "1 reading",
+  "overview.chart_title": "Over time",
+  "overview.chart_pick": "Show",
+  "overview.chart_empty":
+    "Nothing to chart yet. When a value is recorded more than once it appears here, with treatments marked on the dates they happened.",
+  "overview.report": "View full report",
+  "overview.add": "Add a reading",
+  "overview.eyes_hero": "A generic eye, for orientation",
+  "overview.explore": "Explore the model eye",
+  "overview.heart_hero": "Latest blood pressure",
+  "overview.heart_none":
+    "No blood pressure in the record yet. Readings you add, or bring in later from a file you export yourself, appear here.",
+  "overview.heart_note":
+    "Afterlight has no explanations for heart and circulation yet. It keeps the numbers and when they were taken; what they mean is for your clinician.",
 
   /* ------------------------------------------------------------ provenance */
 
