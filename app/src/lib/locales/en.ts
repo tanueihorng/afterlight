@@ -103,6 +103,15 @@ export const EN = {
   "overview.heart_hero": "Latest blood pressure",
   "overview.heart_none":
     "No blood pressure in the record yet. Readings you add, or bring in later from a file you export yourself, appear here.",
+  "overview.next_visit": "Next visit",
+  "overview.no_visit": "None booked in the record",
+  "overview.eyes_hero_sub":
+    "A generic model of a human eye, cut through the middle, to help you follow what your clinician describes.",
+  "overview.readings_label": "Readings in the record",
+  "overview.markers_title": "Treatments on these dates",
+  "overview.markers_none":
+    "No medicines or procedures in the record for this. When there are, they are numbered here and under the chart on the dates they happened.",
+  "overview.marker_outside": "outside the dates of these readings",
   "overview.first": "First recorded",
   "overview.latest": "Latest",
   "overview.lowest": "Lowest",

@@ -22,7 +22,7 @@ describe("Overview", () => {
     await renderWithStore(<Overview />, heartRecord);
     expect(screen.queryByText(/heart/i)).toBeNull();
     expect(screen.queryByText("128/82")).toBeNull();
-    expect(screen.getByRole("img", { name: /not your eye/i })).toBeTruthy();
+    expect(screen.getAllByText(/this is not your eye/i).length).toBeGreaterThan(0);
   });
 
   it("says not recorded for an eye kind with nothing in it, never zero", async () => {

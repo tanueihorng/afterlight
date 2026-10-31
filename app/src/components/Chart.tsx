@@ -17,6 +17,7 @@ export default function Chart({
   height: minHeight = 160,
   markers = [],
   variant = "plain",
+  listMarkers = true,
 }: {
   series: Series;
   height?: number;
@@ -25,6 +26,8 @@ export default function Chart({
    * a faint fill beneath, and markers as numbered badges under the axis. Same data, same table.
    */
   variant?: "plain" | "soft";
+  /** Off only where the page lists the markers in words itself, as the overview does. */
+  listMarkers?: boolean;
   /**
    * Treatments and procedures on the time axis. Drawn as numbered dashed lines across the whole
    * height, never on a value, and listed in words beneath: a marker says when something happened,
@@ -138,7 +141,15 @@ export default function Chart({
   const home = points.filter((p) => p.provenance === "home");
   const plotBottom = height - pad.bottom;
   const curve = soft && clinic.length > 1 ? monotonePath(clinic.map((p) => [x(p), y(p)])) : "";
-  const fillId = `${id.replace(/[^a-zA-Z0-9_-]/g, "")}-fill`;
+  // Four evenly spaced gridlines in the soft look, labelled with plain numbers. Acuity keeps only
+  // its two labelled extremes: its axis is logMAR, a number nobody reads their vision in.
+  const softGrid =
+    soft && !series.invertForDisplay && max > min
+      ? [0, 1 / 3, 2 / 3, 1].map((f) => ({
+          yy: pad.top + (1 - f) * (plotBottom - pad.top),
+          label: format(min + f * (max - min)),
+        }))
+      : [];
 
   return (
     <figure style={{ margin: "12px 0" }}>
@@ -160,7 +171,23 @@ export default function Chart({
           {/* Two gridlines only: the extremes, labelled. Anything more is noise.
             Labelled with the value as it was written — "20/200", not the logMAR the axis uses,
             which means nothing to the person whose record this is. */}
-          {(min === max ? [min] : [min, max]).map((value, i) => {
+          {softGrid.map((g, i) => (
+            <g key={`g${i}`}>
+              <line
+                x1={pad.left}
+                x2={width - pad.right}
+                y1={g.yy}
+                y2={g.yy}
+                stroke="var(--border-soft)"
+                strokeDasharray="3 4"
+              />
+              <text x={4} y={g.yy + font * 0.35} fontSize={font * 0.85} fill="var(--text-3)">
+                {g.label}
+              </text>
+            </g>
+          ))}
+
+          {softGrid.length === 0 && (min === max ? [min] : [min, max]).map((value, i) => {
             const yy =
               pad.top + (series.invertForDisplay === (i === 0) ? 0 : height - pad.top - pad.bottom);
             const label = points.find((p) => p.value === value)?.raw ?? String(value);
@@ -224,8 +251,8 @@ export default function Chart({
                     width={r * 2}
                     height={font * 1.7}
                     rx={font * 0.85}
-                    fill="var(--accent-soft)"
-                    stroke="var(--accent)"
+                    fill="var(--ov-badge, var(--accent-soft))"
+                    stroke="var(--ov-badge-edge, var(--accent))"
                   />
                   <text x={cx} y={cy + font * 0.32} fontSize={font * 0.85} fill="var(--text)" textAnchor="middle">
                     {label}
@@ -235,20 +262,14 @@ export default function Chart({
             })}
 
           {soft && curve && (
-            <>
-              <defs>
-                <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.28" />
-                  <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
-                </linearGradient>
-              </defs>
-              <path
-                d={`${curve} L${x(clinic[clinic.length - 1])},${plotBottom} L${x(clinic[0])},${plotBottom} Z`}
-                fill={`url(#${fillId})`}
-                stroke="none"
-              />
-              <path d={curve} fill="none" stroke="var(--accent-strong)" strokeWidth="2.5" strokeLinecap="round" />
-            </>
+            <path
+              d={curve}
+              fill="none"
+              stroke="var(--ov-line, var(--accent-strong))"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
           )}
 
           {/* Clinic readings joined; home checks left as separate marks. */}
@@ -266,10 +287,10 @@ export default function Chart({
                 key={`c${i}`}
                 cx={x(p)}
                 cy={y(p)}
-                r="4.5"
+                r="3.5"
                 fill="var(--bg-elev)"
-                stroke="var(--accent-strong)"
-                strokeWidth="2.5"
+                stroke="var(--ov-line, var(--accent-strong))"
+                strokeWidth="2"
               />
             ) : (
               <circle key={`c${i}`} cx={x(p)} cy={y(p)} r="4" fill="var(--accent-strong)" />
@@ -344,7 +365,7 @@ export default function Chart({
         </table>
       </details>
 
-      {markers.length > 0 && soft && (
+      {markers.length > 0 && soft && listMarkers && (
         <details className="chart-markers">
           <summary className="muted" style={{ cursor: "pointer", fontSize: "var(--fs-sm)" }}>
             What the numbers under the chart mark ({markers.length})
@@ -352,7 +373,7 @@ export default function Chart({
           <MarkerList markers={markers} firstDate={firstDate} lastDate={lastDate} />
         </details>
       )}
-      {markers.length > 0 && !soft && (
+      {markers.length > 0 && !soft && listMarkers && (
         <div className="chart-markers">
           <p className="muted" style={{ fontSize: "var(--fs-sm)", margin: "4px 0" }}>
             Numbered dashed lines mark when these happened. They show the date only.
@@ -438,4 +459,8 @@ function monotonePath(pts: [number, number][]): string {
     d += ` C${pts[i][0] + third},${pts[i][1] + tangent[i] * third} ${pts[i + 1][0] - third},${pts[i + 1][1] - tangent[i + 1] * third} ${pts[i + 1][0]},${pts[i + 1][1]}`;
   }
   return d;
+}
+
+function format(n: number): string {
+  return Number.isInteger(n) ? String(n) : n.toFixed(1).replace(/\.0$/, "");
 }
