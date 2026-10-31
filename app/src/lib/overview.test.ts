@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { chartable, overviewCards } from "./overview";
+import { chartable, overviewCards, seriesFacts } from "./overview";
+import { bodySeries, seriesFor } from "./trends";
 import { anAllData, aMeasurement } from "../test/factories";
 
 describe("overview cards", () => {
@@ -41,5 +42,38 @@ describe("overview cards", () => {
       "bp_diastolic",
       "walking_heart_rate",
     ]);
+  });
+});
+
+describe("series facts", () => {
+  it("reports first, latest, lowest and highest, and where the latest sits in the person's own range", () => {
+    const data = anAllData({
+      measurements: ["60", "52", "70", "58"].map((value, i) =>
+        aMeasurement({ kind: "resting_heart_rate", value, eye: "not_applicable", date: `2026-10-0${i + 1}` }),
+      ),
+    });
+    const facts = seriesFacts(bodySeries(data, "resting_heart_rate"))!;
+    expect([facts.first.raw, facts.latest.raw, facts.lowest.raw, facts.highest.raw]).toEqual(["60", "58", "52", "70"]);
+    expect(facts.position).toBeCloseTo((58 - 52) / (70 - 52));
+  });
+
+  it("has no position with a single reading, rather than a made-up one", () => {
+    const data = anAllData({
+      measurements: [aMeasurement({ kind: "spo2", value: "97", eye: "not_applicable", date: "2026-10-01" })],
+    });
+    expect(seriesFacts(bodySeries(data, "spo2"))?.position).toBeUndefined();
+  });
+});
+
+describe("series facts for visual acuity", () => {
+  it("calls 20/200 the lowest, the way acuity is read, not by its logMAR number", () => {
+    const data = anAllData({
+      measurements: ["20/200", "20/40", "20/25"].map((value, i) =>
+        aMeasurement({ kind: "visual_acuity", value, eye: "right", date: `2026-10-0${i + 1}` }),
+      ),
+    });
+    const facts = seriesFacts(seriesFor(data, "visual_acuity", "right"))!;
+    expect([facts.lowest.raw, facts.highest.raw]).toEqual(["20/200", "20/25"]);
+    expect(facts.position).toBe(1);
   });
 });

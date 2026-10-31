@@ -73,3 +73,41 @@ export function chartable(data: AllData, cards: OverviewCard[]): Series[] {
   }
   return out;
 }
+
+export interface SeriesFacts {
+  first: SeriesPoint;
+  latest: SeriesPoint;
+  lowest: SeriesPoint;
+  highest: SeriesPoint;
+  /**
+   * Where the latest sits between the person's own lowest (0) and highest (1). Undefined when they
+   * are equal. "Lowest" follows the way the value is read: for visual acuity, 20/200 is the lowest
+   * even though its logMAR number is the largest.
+   */
+  position?: number;
+}
+
+/**
+ * Facts about the person's own readings, for the tiles and the arc: first, latest, lowest,
+ * highest. Arithmetic only — nothing here is compared with anyone else or with a target.
+ * Undefined until there is at least one plottable reading.
+ */
+export function seriesFacts(series: Series): SeriesFacts | undefined {
+  const pts = series.points.filter((p) => p.numeric);
+  if (pts.length === 0) return undefined;
+  const smallest = pts.reduce((a, b) => (b.value < a.value ? b : a));
+  const largest = pts.reduce((a, b) => (b.value > a.value ? b : a));
+  const flip = series.invertForDisplay;
+  const lowest = flip ? largest : smallest;
+  const highest = flip ? smallest : largest;
+  const latest = pts[pts.length - 1];
+  const span = largest.value - smallest.value;
+  const along = span > 0 ? (latest.value - smallest.value) / span : undefined;
+  return {
+    first: pts[0],
+    latest,
+    lowest,
+    highest,
+    position: along === undefined ? undefined : flip ? 1 - along : along,
+  };
+}

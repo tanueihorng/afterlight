@@ -16,9 +16,15 @@ export default function Chart({
   series,
   height: minHeight = 160,
   markers = [],
+  variant = "plain",
 }: {
   series: Series;
   height?: number;
+  /**
+   * "soft" draws the overview's look: a curve through the readings that never overshoots them,
+   * a faint fill beneath, and markers as numbered badges under the axis. Same data, same table.
+   */
+  variant?: "plain" | "soft";
   /**
    * Treatments and procedures on the time axis. Drawn as numbered dashed lines across the whole
    * height, never on a value, and listed in words beneath: a marker says when something happened,
@@ -73,16 +79,25 @@ export default function Chart({
     (value) => points.find((p) => p.value === value)?.raw ?? String(value),
   );
   const longest = Math.max(...valueLabels.map((l) => l.length));
+  const soft = variant === "soft";
+  const spanStart = new Date(points[0].date).getTime();
+  const spanEnd = new Date(points[points.length - 1].date).getTime();
+  const anyMarkerInside = markers.some((m) => {
+    const t = new Date(m.date).getTime();
+    return t >= spanStart && t <= spanEnd && spanEnd > spanStart;
+  });
+  // The soft variant puts its marker badges in a row of their own under the plot.
+  const badgeRoom = soft && anyMarkerInside ? Math.ceil(font * 2.4) : 0;
   // Room for the labels at their real size: values down the left, the two dates along the foot.
   const pad = {
     top: Math.ceil(font * 0.7) + 4,
     right: 12,
     // Two date rows when the first and last dates cannot sit side by side without colliding.
-    bottom: Math.ceil(font * 1.6) + (stackDates ? Math.ceil(font * 1.3) : 0),
+    bottom: Math.ceil(font * 1.6) + (stackDates ? Math.ceil(font * 1.3) : 0) + badgeRoom,
     left: Math.ceil(longest * font * 0.62) + 10,
   };
   const height =
-    Math.max(minHeight, Math.ceil(font * 8)) + (stackDates ? Math.ceil(font * 1.3) : 0);
+    Math.max(minHeight, Math.ceil(font * 8)) + (stackDates ? Math.ceil(font * 1.3) : 0) + badgeRoom;
   const dates = points.map((p) => new Date(p.date).getTime());
   const firstDate = Math.min(...dates);
   const lastDate = Math.max(...dates);
@@ -121,6 +136,9 @@ export default function Chart({
 
   const clinic = points.filter((p) => p.provenance === "clinic");
   const home = points.filter((p) => p.provenance === "home");
+  const plotBottom = height - pad.bottom;
+  const curve = soft && clinic.length > 1 ? monotonePath(clinic.map((p) => [x(p), y(p)])) : "";
+  const fillId = `${id.replace(/[^a-zA-Z0-9_-]/g, "")}-fill`;
 
   return (
     <figure style={{ margin: "12px 0" }}>
@@ -162,29 +180,79 @@ export default function Chart({
             );
           })}
 
-          {groups.map((g) => (
-            <g key={`m${g.numbers[0]}`} aria-hidden="true">
-              <line
-                x1={g.x}
-                x2={g.x}
-                y1={pad.top}
-                y2={height - pad.bottom}
-                stroke="var(--text-3)"
-                strokeDasharray="4 4"
+          {!soft &&
+            groups.map((g) => (
+              <g key={`m${g.numbers[0]}`} aria-hidden="true">
+                <line
+                  x1={g.x}
+                  x2={g.x}
+                  y1={pad.top}
+                  y2={plotBottom}
+                  stroke="var(--text-3)"
+                  strokeDasharray="4 4"
+                />
+                <text
+                  x={Math.min(g.x + 4, width - pad.right - font * 2.5)}
+                  y={pad.top + font * 0.8}
+                  fontSize={font * 0.85}
+                  fill="var(--text-2)"
+                >
+                  {groupLabel(g.numbers)}
+                </text>
+              </g>
+            ))}
+
+          {soft &&
+            groups.map((g) => {
+              const label = groupLabel(g.numbers);
+              const r = Math.max(font * 0.85, (label.length * font * 0.55) / 2 + 4);
+              const cy = plotBottom + badgeRoom / 2 + 2;
+              const cx = Math.min(Math.max(g.x, pad.left + r), width - pad.right - r);
+              return (
+                <g key={`b${g.numbers[0]}`} aria-hidden="true">
+                  <line
+                    x1={g.x}
+                    x2={g.x}
+                    y1={pad.top}
+                    y2={cy - r}
+                    stroke="var(--border-soft)"
+                    strokeDasharray="3 5"
+                  />
+                  <rect
+                    x={cx - r}
+                    y={cy - font * 0.85}
+                    width={r * 2}
+                    height={font * 1.7}
+                    rx={font * 0.85}
+                    fill="var(--accent-soft)"
+                    stroke="var(--accent)"
+                  />
+                  <text x={cx} y={cy + font * 0.32} fontSize={font * 0.85} fill="var(--text)" textAnchor="middle">
+                    {label}
+                  </text>
+                </g>
+              );
+            })}
+
+          {soft && curve && (
+            <>
+              <defs>
+                <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.28" />
+                  <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              <path
+                d={`${curve} L${x(clinic[clinic.length - 1])},${plotBottom} L${x(clinic[0])},${plotBottom} Z`}
+                fill={`url(#${fillId})`}
+                stroke="none"
               />
-              <text
-                x={Math.min(g.x + 4, width - pad.right - font * 2.5)}
-                y={pad.top + font * 0.8}
-                fontSize={font * 0.85}
-                fill="var(--text-2)"
-              >
-                {groupLabel(g.numbers)}
-              </text>
-            </g>
-          ))}
+              <path d={curve} fill="none" stroke="var(--accent-strong)" strokeWidth="2.5" strokeLinecap="round" />
+            </>
+          )}
 
           {/* Clinic readings joined; home checks left as separate marks. */}
-          {clinic.length > 1 && (
+          {!soft && clinic.length > 1 && (
             <polyline
               points={clinic.map((p) => `${x(p)},${y(p)}`).join(" ")}
               fill="none"
@@ -192,9 +260,21 @@ export default function Chart({
               strokeWidth="2"
             />
           )}
-          {clinic.map((p, i) => (
-            <circle key={`c${i}`} cx={x(p)} cy={y(p)} r="4" fill="var(--accent-strong)" />
-          ))}
+          {clinic.map((p, i) =>
+            soft ? (
+              <circle
+                key={`c${i}`}
+                cx={x(p)}
+                cy={y(p)}
+                r="4.5"
+                fill="var(--bg-elev)"
+                stroke="var(--accent-strong)"
+                strokeWidth="2.5"
+              />
+            ) : (
+              <circle key={`c${i}`} cx={x(p)} cy={y(p)} r="4" fill="var(--accent-strong)" />
+            ),
+          )}
           {home.map((p, i) => (
             // A different shape, not just a different colour.
             <rect
@@ -264,26 +344,22 @@ export default function Chart({
         </table>
       </details>
 
-      {markers.length > 0 && (
+      {markers.length > 0 && soft && (
+        <details className="chart-markers">
+          <summary className="muted" style={{ cursor: "pointer", fontSize: "var(--fs-sm)" }}>
+            What the numbers under the chart mark ({markers.length})
+          </summary>
+          <MarkerList markers={markers} firstDate={firstDate} lastDate={lastDate} />
+        </details>
+      )}
+      {markers.length > 0 && !soft && (
         <div className="chart-markers">
           <p className="muted" style={{ fontSize: "var(--fs-sm)", margin: "4px 0" }}>
             Numbered dashed lines mark when these happened. They show the date only.
           </p>
-          <ol>
-            {markers.map((m, i) => (
-              <li key={i} value={i + 1}>
-                {formatDate(m.date)} — {m.label}{" "}
-                <span className="muted">({SOURCE_LABELS[m.source]})</span>
-                {(new Date(m.date).getTime() < firstDate ||
-                  new Date(m.date).getTime() > lastDate) && (
-                  <span className="muted"> · outside the dates of these readings</span>
-                )}
-              </li>
-            ))}
-          </ol>
+          <MarkerList markers={markers} firstDate={firstDate} lastDate={lastDate} />
         </div>
       )}
-
       {home.length > 0 && clinic.length > 0 && (
         <p className="muted" style={{ fontSize: "var(--fs-sm)" }}>
           Diamonds are checks you did yourself and circles are clinic measurements. They are not the
@@ -292,4 +368,74 @@ export default function Chart({
       )}
     </figure>
   );
+}
+
+/** Every marker in words, numbered to match the chart. The text equivalent of the badges. */
+function MarkerList({
+  markers,
+  firstDate,
+  lastDate,
+}: {
+  markers: TreatmentMarker[];
+  firstDate: number;
+  lastDate: number;
+}) {
+  return (
+    <ol>
+      {markers.map((m, i) => {
+        const t = new Date(m.date).getTime();
+        return (
+          <li key={i} value={i + 1}>
+            {formatDate(m.date)} — {m.label}{" "}
+            <span className="muted">({SOURCE_LABELS[m.source]})</span>
+            {(t < firstDate || t > lastDate) && (
+              <span className="muted"> · outside the dates of these readings</span>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/**
+ * A smooth path through the points that never rises above or dips below a reading between two
+ * readings (monotone cubic, Fritsch–Carlson). A curve that overshoots would draw values nobody
+ * measured.
+ */
+function monotonePath(pts: [number, number][]): string {
+  const n = pts.length;
+  if (n < 2) return "";
+  const dx: number[] = [];
+  const slope: number[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    dx.push(pts[i + 1][0] - pts[i][0] || 1e-6);
+    slope.push((pts[i + 1][1] - pts[i][1]) / dx[i]);
+  }
+  const tangent: number[] = [slope[0]];
+  for (let i = 1; i < n - 1; i++) {
+    tangent.push(slope[i - 1] * slope[i] <= 0 ? 0 : (slope[i - 1] + slope[i]) / 2);
+  }
+  tangent.push(slope[n - 2]);
+  for (let i = 0; i < n - 1; i++) {
+    if (slope[i] === 0) {
+      tangent[i] = 0;
+      tangent[i + 1] = 0;
+      continue;
+    }
+    const a = tangent[i] / slope[i];
+    const b = tangent[i + 1] / slope[i];
+    const h = a * a + b * b;
+    if (h > 9) {
+      const k = 3 / Math.sqrt(h);
+      tangent[i] = k * a * slope[i];
+      tangent[i + 1] = k * b * slope[i];
+    }
+  }
+  let d = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 0; i < n - 1; i++) {
+    const third = dx[i] / 3;
+    d += ` C${pts[i][0] + third},${pts[i][1] + tangent[i] * third} ${pts[i + 1][0] - third},${pts[i + 1][1] - tangent[i + 1] * third} ${pts[i + 1][0]},${pts[i + 1][1]}`;
+  }
+  return d;
 }

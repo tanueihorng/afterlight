@@ -103,6 +103,22 @@ export const EN = {
   "overview.heart_hero": "Latest blood pressure",
   "overview.heart_none":
     "No blood pressure in the record yet. Readings you add, or bring in later from a file you export yourself, appear here.",
+  "overview.first": "First recorded",
+  "overview.latest": "Latest",
+  "overview.lowest": "Lowest",
+  "overview.highest": "Highest",
+  "overview.one_reading": "One reading so far",
+  "overview.own_range": "Between your own lowest and highest",
+  "overview.report_tile":
+    "Your appointment brief gathers these values with their dates and who recorded them, ready to show your clinician.",
+  "overview.open_charts": "All charts",
+  "overview.view_details": "View details",
+  "overview.zoom_in": "Zoom in",
+  "overview.zoom_out": "Zoom out",
+  "overview.fullscreen": "Full screen",
+  "overview.readout": "Latest reading",
+  "overview.readout_arc":
+    "The filled part of the arc shows where the latest reading sits between your own lowest and highest. It is not a scale of good or bad.",
   "overview.heart_note":
     "Afterlight has no explanations for heart and circulation yet. It keeps the numbers and when they were taken; what they mean is for your clinician.",
 
