@@ -5,8 +5,9 @@ import { renderWithStore } from "../test/renderWithStore";
 import Today from "./Today";
 import Appointments from "./Appointments";
 import Settings from "./Settings";
+import Overview from "./Overview";
 import App from "../App";
-import { anAppointment, aSymptom } from "../test/factories";
+import { aMeasurement, anAppointment, aSymptom } from "../test/factories";
 import { addDays, todayLocal } from "../lib/util";
 import { dbGetAll } from "../lib/db";
 import type { DailyLog } from "../lib/models";
@@ -132,5 +133,64 @@ describe("the skip link", () => {
     await user.click(skip);
     expect(window.location.hash).toBe("#/settings");
     expect(document.activeElement?.id).toBe("main");
+  });
+});
+
+describe("the overview works without a mouse", () => {
+  const record = {
+    measurements: [
+      aMeasurement({ kind: "iop", value: "15", unit: "mmHg", eye: "right", date: "2026-09-01" }),
+      aMeasurement({ kind: "iop", value: "16", unit: "mmHg", eye: "left", date: "2026-09-01" }),
+      aMeasurement({
+        kind: "blood_pressure",
+        value: "128/82",
+        unit: "mmHg",
+        eye: "not_applicable",
+        date: "2026-09-01",
+      }),
+    ],
+  };
+
+  it("switches to another tracked system with Tab and Enter", async () => {
+    window.location.hash = "#/overview";
+    const user = userEvent.setup();
+    await renderWithStore(<Overview />, record, { tracked_systems: ["heart"] });
+    await screen.findByRole("group", { name: "Part of the body" });
+    await tabTo(user, /heart and circulation/i);
+    await user.keyboard("{Enter}");
+    expect(window.location.hash).toBe("#/overview/heart");
+    window.location.hash = "";
+  });
+
+  it("charts a reading picked from the keyboard and moves focus to the chart", async () => {
+    window.location.hash = "#/overview";
+    const user = userEvent.setup();
+    await renderWithStore(<Overview />, record);
+    const rail = await screen.findByRole("region", { name: "What you're tracking" });
+    // Tab until a card that is not already charted has focus; disabled "Not recorded" cards are
+    // skipped by the browser, so reaching one at all proves the rest of the rail is in order.
+    let card: HTMLElement | null = null;
+    for (let i = 0; i < 60 && !card; i++) {
+      await user.tab();
+      const active = document.activeElement as HTMLElement | null;
+      if (active && rail.contains(active) && active.getAttribute("aria-pressed") === "false")
+        card = active;
+    }
+    expect(card).not.toBeNull();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(card!.getAttribute("aria-pressed")).toBe("true"));
+    expect(document.activeElement?.id).toBe("ov-chart");
+    window.location.hash = "";
+  });
+
+  it("reaches Add a reading from the keyboard", async () => {
+    window.location.hash = "#/overview";
+    const user = userEvent.setup();
+    await renderWithStore(<Overview />, record);
+    await screen.findByRole("region", { name: "What you're tracking" });
+    await tabTo(user, /add a reading/i);
+    await user.keyboard("{Enter}");
+    expect(window.location.hash).toBe("#/my-eyes/add-measurement");
+    window.location.hash = "";
   });
 });
