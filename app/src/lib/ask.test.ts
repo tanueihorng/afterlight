@@ -420,3 +420,30 @@ describe("askRecords — blood pressure is not eye pressure", () => {
     expect(text).not.toMatch(/128\/82/);
   });
 });
+
+describe("askRecords — the specific heart reading asked for", () => {
+  const data = anAllData({
+    measurements: [
+      aMeasurement({ kind: "heart_rate", value: "70", unit: "bpm", eye: "not_applicable", date: "2026-09-01" }),
+      aMeasurement({ kind: "walking_heart_rate", value: "101", unit: "bpm", eye: "not_applicable", date: "2026-09-01" }),
+      aMeasurement({ kind: "hrv_sdnn", value: "42", unit: "ms", eye: "not_applicable", date: "2026-09-01" }),
+      aMeasurement({ kind: "blood_pressure", value: "128/82", unit: "mmHg", eye: "not_applicable", date: "2026-09-01" }),
+    ],
+  });
+  const answer = (q: string) => askRecords(data, q).lines.join(" ");
+
+  it.each([
+    ["What is my walking heart rate?", "101 bpm", /\b70 bpm|42 ms/],
+    ["What is my HRV?", "42 ms", /bpm/],
+    ["What is my heart rate variability?", "42 ms", /bpm/],
+    ["What is my BP?", "128/82", /bpm|42 ms/],
+    ["What is my heart rate?", "70 bpm", /101 bpm|42 ms/],
+  ])("%s", (question, expected, notExpected) => {
+    expect(answer(question)).toContain(expected);
+    expect(answer(question)).not.toMatch(notExpected);
+  });
+
+  it("does not print an eye for a reading that is not about one", () => {
+    expect(answer("What is my heart rate?")).not.toContain("— —");
+  });
+});

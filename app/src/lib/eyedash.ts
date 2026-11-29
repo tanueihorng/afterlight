@@ -5,9 +5,9 @@
 // whether a reading is good, expected or concerning, and no colour carries that meaning either.
 
 import type { AllData } from "./db";
-import { MEASUREMENT_LABELS, type MeasurementKind, type SourceType } from "./models";
+import { MEASUREMENT_LABELS, type MeasurementKind } from "./models";
 import { seriesFor, type Series, type SeriesPoint } from "./trends";
-import { isoToDateOnly } from "./util";
+import { markersFor, type TreatmentMarker } from "./markers";
 
 export type Side = "right" | "left";
 
@@ -83,47 +83,14 @@ export function cardFacts(data: AllData, kind: MeasurementKind, eye: Side): Card
   };
 }
 
-export interface TreatmentMarker {
-  date: string;
-  /** What happened, in the record's own words. */
-  text: string;
-  kind: "procedure" | "medication";
-  source: SourceType;
-}
+export type { TreatmentMarker } from "./markers";
 
 /**
  * Procedures and medicines for one eye (or both), dated, oldest first. A medicine marks the day it
  * started and, for an injection series, the most recent injection recorded.
  */
 export function treatmentMarkers(data: AllData, eye: Side): TreatmentMarker[] {
-  const forEye = (e: string) => e === eye || e === "both";
-  const out: TreatmentMarker[] = [];
-  for (const p of data.procedures) {
-    if (!forEye(p.eye)) continue;
-    const name = p.procedure_type.trim().toLowerCase() === "other" ? "Other procedure" : p.procedure_type;
-    out.push({ date: isoToDateOnly(p.date), text: capitalise(name), kind: "procedure", source: p.source_type });
-  }
-  for (const m of data.medications) {
-    if (!forEye(m.eye)) continue;
-    const start = isoToDateOnly(m.start_date);
-    out.push({ date: start, text: `${m.name} started`, kind: "medication", source: m.source_type });
-    if (m.pattern === "injection_series" && m.last_given) {
-      const last = isoToDateOnly(m.last_given);
-      if (last !== start) {
-        const n = m.cycle_number ? ` (injection ${m.cycle_number})` : "";
-        out.push({ date: last, text: `${m.name}${n}`, kind: "medication", source: m.source_type });
-      }
-    }
-    // An ended treatment must not look ongoing.
-    if (m.end_date) {
-      out.push({ date: isoToDateOnly(m.end_date), text: `${m.name} stopped`, kind: "medication", source: m.source_type });
-    }
-  }
-  return out.sort((a, b) => a.date.localeCompare(b.date) || a.text.localeCompare(b.text));
-}
-
-function capitalise(t: string) {
-  return t.charAt(0).toUpperCase() + t.slice(1);
+  return markersFor(data, "eyes", eye);
 }
 
 /** The markers that fall within a chart's dates, inclusive. */

@@ -3864,6 +3864,18 @@ button.measure[aria-current="true"] {
   --ov-sky: linear-gradient(180deg, #3d9be0 0%, #8ccdf0 30%, #d7ecef 52%, #a9d39a 72%, #5d9a4a 100%);
 }
 
+/* High contrast: the chart line and badge edges are content-bearing strokes, so they take the
+   theme's own text colour rather than the soft blue, which falls under 3:1 on white. */
+:root[data-theme="hc-light"] .ovx {
+  --ov-line: var(--text);
+  --ov-badge-edge: var(--text);
+}
+
+:root[data-theme="hc-dark"] .ovx {
+  --ov-line: var(--text);
+  --ov-badge-edge: var(--text);
+}
+
 .ovx-backdrop {
   position: fixed;
   inset: -40px;
@@ -4014,7 +4026,10 @@ button.measure[aria-current="true"] {
   letter-spacing: -0.01em;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  /* Wraps rather than pushing the page sideways: at the largest text size "Not recorded" is
+     wider than a phone (WCAG 1.4.10 reflow). A number and its unit still break only where they
+     must. */
+  overflow-wrap: anywhere;
 }
 
 .ovx-num.big {
@@ -4375,10 +4390,12 @@ button.measure[aria-current="true"] {
 
 .ovx-cards > li {
   display: grid;
+  min-width: 0;
 }
 
 .ov-card {
   width: 100%;
+  min-width: 0;
   display: grid;
   gap: 10px;
   align-content: start;

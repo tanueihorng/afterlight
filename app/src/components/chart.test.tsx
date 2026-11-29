@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import Chart from "./Chart";
 import { expectNoA11yViolations } from "../test/axe";
-import { seriesFor } from "../lib/trends";
+import { bodySeries, seriesFor } from "../lib/trends";
 import { anAllData, aMeasurement } from "../test/factories";
 
 const clinicAndHome = anAllData({
@@ -83,5 +83,26 @@ describe("treatment badges on a chart", () => {
       expect(slots[i].x).toBeGreaterThanOrEqual(badge);
       expect(slots[i].x).toBeLessThanOrEqual(263 - badge);
     }
+  });
+});
+
+describe("Chart — a reading whose setting is not recorded", () => {
+  const data = anAllData({
+    measurements: [
+      aMeasurement({ kind: "heart_rate", value: "62", unit: "bpm", eye: "not_applicable", date: "2026-09-01", source_type: "clinician_reported" }),
+      aMeasurement({ kind: "heart_rate", value: "66", unit: "bpm", eye: "not_applicable", date: "2026-09-04", source_type: "clinician_reported" }),
+      aMeasurement({ kind: "heart_rate", value: "71", unit: "bpm", eye: "not_applicable", date: "2026-09-08", source_type: "device_measurement" }),
+    ],
+  });
+
+  it("joins only the clinic readings and says who recorded each one", () => {
+    const { container } = render(<Chart series={bodySeries(data, "heart_rate")} />);
+    const line = container.querySelector("svg polyline");
+    // Two clinic points joined; the device reading is not part of the line.
+    expect(line?.getAttribute("points")?.trim().split(/\s+/)).toHaveLength(2);
+    const table = screen.getByRole("table");
+    expect(within(table).getByText("Setting not recorded")).toBeTruthy();
+    expect(within(table).getByText("Device measurement")).toBeTruthy();
+    expect(within(table).getAllByText("Clinician documented")).toHaveLength(2);
   });
 });

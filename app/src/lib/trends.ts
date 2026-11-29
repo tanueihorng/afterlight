@@ -12,7 +12,8 @@ import { acuityForms, type AcuityNotation } from "./acuity";
 import { select } from "./query";
 import type { BodySystem, Eye, LensType, MeasurementKind, SourceType } from "./models";
 import { MEASUREMENT_LABELS, METHOD_LABELS } from "./models";
-import { kindsOf, systemOfKind, systemOfMedication } from "./body";
+import { kindsOf, systemOfKind } from "./body";
+import { markersFor, type TreatmentMarker } from "./markers";
 import { formatDate, isoToDateOnly } from "./util";
 
 export interface SeriesPoint {
@@ -24,8 +25,12 @@ export interface SeriesPoint {
   written?: string;
   unit?: string;
   source: SourceType;
-  /** Clinic-measured and patient-performed values are never plotted as one line. */
-  provenance: "clinic" | "home";
+  /**
+   * Clinic-measured and patient-performed values are never plotted as one line. "unknown" is a
+   * reading whose setting the record does not say — a device reading could be a clinic machine or
+   * a cuff at home — so it is never joined to either.
+   */
+  provenance: "clinic" | "home" | "unknown";
   method?: string;
   /** Values that cannot be compared numerically (CF, HM, LP) are carried but not plotted. */
   numeric: boolean;
@@ -56,6 +61,11 @@ export interface Series {
   mixedCylinderForms?: boolean;
   /** For prescriptions: glasses and contact lenses are separate series, never one line. */
   lens?: LensType;
+  /**
+   * Set when a kind was recorded in more than one unit and this series holds only one of them —
+   * "98 %" and "0.98" are never drawn on one axis or compared with each other.
+   */
+  unitKey?: string;
 }
 
 /** logMAR runs the opposite way to how people read acuity, so the axis is flipped for display. */
@@ -70,6 +80,26 @@ function notationOf(unit?: string): AcuityNotation | undefined {
 function provenanceOf(source: SourceType, method?: string): "clinic" | "home" {
   if (method === "home_screen_test") return "home";
   return source === "patient_reported" ? "home" : "clinic";
+}
+
+/** Methods that only happen at a clinic. Anything else leaves a device reading's setting open. */
+const CLINIC_METHODS = new Set(["goldmann", "non_contact", "icare", "tonopen", "chart_clinic"]);
+
+/**
+ * The setting of a reading about the whole body. Eye measurements by device are clinic machines;
+ * a heart rate or a blood pressure by device is as likely a watch or a cuff at home, so unless
+ * the record says where, it is "unknown" and never joined to clinic readings.
+ */
+function bodyProvenanceOf(source: SourceType, method?: string): SeriesPoint["provenance"] {
+  if (method === "home_screen_test" || source === "patient_reported") return "home";
+  if (source === "clinician_reported" || source === "document_extracted") return "clinic";
+  if (method && CLINIC_METHODS.has(method)) return "clinic";
+  return "unknown";
+}
+
+/** The unit as recorded, trimmed; readings with no unit share one group. */
+function unitOf(unit?: string): string {
+  return (unit ?? "").trim();
 }
 
 export function seriesFor(data: AllData, kind: MeasurementKind, eye: Eye): Series {
@@ -148,8 +178,9 @@ function checkedRows(data: AllData, kind: MeasurementKind) {
  * A reading that belongs to the whole body rather than one eye — a heart rate, a blood oxygen —
  * as one series whatever eye the form happened to record.
  */
-export function bodySeries(data: AllData, kind: MeasurementKind): Series {
-  const points: SeriesPoint[] = checkedRows(data, kind).map((row) => {
+export function bodySeries(data: AllData, kind: MeasurementKind, unitKey?: string): Series {
+  const rows = checkedRows(data, kind).filter((row) => unitKey === undefined || unitOf(row.unit) === unitKey);
+  const points: SeriesPoint[] = rows.map((row) => {
     const value = Number(row.value);
     const numeric = row.value.trim() !== "" && Number.isFinite(value);
     return {
@@ -158,19 +189,34 @@ export function bodySeries(data: AllData, kind: MeasurementKind): Series {
       raw: row.value,
       unit: row.unit,
       source: row.source_type,
-      provenance: provenanceOf(row.source_type, row.method),
+      provenance: bodyProvenanceOf(row.source_type, row.method),
       method: row.method ? METHOD_LABELS[row.method] : undefined,
       numeric,
     };
   });
   return {
     kind,
-    label: MEASUREMENT_LABELS[kind],
+    label: unitKey === undefined ? MEASUREMENT_LABELS[kind] : `${MEASUREMENT_LABELS[kind]} (${unitKey || "no unit recorded"})`,
     eye: "not_applicable",
     unit: points.find((p) => p.unit)?.unit,
     points,
     invertForDisplay: false,
+    unitKey,
   };
+}
+
+/**
+ * One series per unit a kind was recorded in. With a single unit this is just `bodySeries`; with
+ * more, each unit is its own series and says so in its label, so nothing is compared across them.
+ * Empty when nothing is recorded.
+ */
+export function bodySeriesByUnit(data: AllData, kind: MeasurementKind): Series[] {
+  const units = [...new Set(checkedRows(data, kind).map((row) => unitOf(row.unit)))];
+  if (units.length <= 1) {
+    const one = bodySeries(data, kind);
+    return one.points.length > 0 ? [one] : [];
+  }
+  return units.map((u) => bodySeries(data, kind, u));
 }
 
 /** "128/82", "128 / 82 mmHg" → [128, 82]. Anything else is not split, and not guessed at. */
@@ -195,7 +241,7 @@ export function bloodPressureSeries(data: AllData): [Series, Series] {
         written: row.value,
         unit: row.unit ?? "mmHg",
         source: row.source_type,
-        provenance: provenanceOf(row.source_type, row.method),
+        provenance: bodyProvenanceOf(row.source_type, row.method),
         method: row.method ? METHOD_LABELS[row.method] : undefined,
         numeric: !!pair,
       };
@@ -232,22 +278,14 @@ export function systemSeries(data: AllData, system: BodySystem): Series[] {
   const out: Series[] = [];
   for (const kind of kinds) {
     if (kind === "blood_pressure") out.push(...bloodPressureSeries(data).filter((s) => s.points.length > 0));
-    else {
-      const series = bodySeries(data, kind);
-      if (series.points.length > 0) out.push(series);
-    }
+    else out.push(...bodySeriesByUnit(data, kind));
   }
   return out;
 }
 
 /* ------------------------------------------------- treatment markers */
 
-/** Something that happened on a date, drawn on a chart's time axis. Never placed on a value. */
-export interface TreatmentMarker {
-  date: string;
-  label: string;
-  source: SourceType;
-}
+export type { TreatmentMarker } from "./markers";
 
 /** The body system a series belongs to. */
 export function systemOfSeries(series: Series): BodySystem {
@@ -257,28 +295,11 @@ export function systemOfSeries(series: Series): BodySystem {
 }
 
 /**
- * Procedures and medicine starts and stops that belong with a series: the same body system and,
- * for the eyes, the same eye or both. Only dates and names — nothing about what they did.
+ * The treatments that belong with a series: the same body system and, for an eye, the same eye or
+ * both. The same markers My Eyes draws, so the two pages never disagree.
  */
 export function treatmentMarkers(data: AllData, series: Series): TreatmentMarker[] {
-  const system = systemOfSeries(series);
-  const eyeMatches = (eye: Eye) =>
-    system !== "eyes" || series.eye === "not_applicable" || eye === series.eye || eye === "both";
-  const out: TreatmentMarker[] = [];
-  if (system === "eyes") {
-    for (const p of data.procedures) {
-      if (!eyeMatches(p.eye)) continue;
-      out.push({ date: isoToDateOnly(p.date), label: p.procedure_type, source: p.source_type });
-    }
-  }
-  for (const m of data.medications) {
-    if (systemOfMedication(m) !== system || !eyeMatches(m.eye)) continue;
-    out.push({ date: isoToDateOnly(m.start_date), label: `Started ${m.name}`, source: m.source_type });
-    if (m.end_date) {
-      out.push({ date: isoToDateOnly(m.end_date), label: `Stopped ${m.name}`, source: m.source_type });
-    }
-  }
-  return out.sort((a, b) => a.date.localeCompare(b.date) || a.label.localeCompare(b.label));
+  return markersFor(data, systemOfSeries(series), series.eye);
 }
 
 /** Signed the way a prescription is written, so "+1.25" never reads as "1.25". */
@@ -445,19 +466,31 @@ export function describe(series: Series): SeriesDescription {
 
   const first = series.points[0];
   const last = series.points[series.points.length - 1];
-  const unit = series.unit ? ` ${series.unit}` : "";
+  // Acuity is converted to one scale from whatever chart it was read on; anything else written in
+  // two units is two kinds of number, and none of the arithmetic below may run across them.
+  const units = new Set(series.points.map((p) => unitOf(p.unit)));
+  const mixedUnits = series.kind !== "visual_acuity" && units.size > 1;
+  const unit = series.unit && !mixedUnits ? ` ${series.unit}` : "";
 
   const noun = series.noun ?? { one: "reading", many: "readings" };
   const summary =
     series.points.length === 1
       ? `${series.label}: one ${noun.one}, ${first.raw}${unit} on ${formatDate(first.date)}.`
-      : `${series.label}: ${series.points.length} ${noun.many} from ${formatDate(first.date)} to ${formatDate(last.date)} — ${series.points.map((p) => p.raw).join(", ")}${unit}.`;
+      : `${series.label}: ${series.points.length} ${noun.many} from ${formatDate(first.date)} to ${formatDate(last.date)} — ${series.points.map((p) => (mixedUnits && p.unit ? `${p.raw} ${p.unit}` : p.raw)).join(", ")}${unit}.`;
+
+  if (mixedUnits) {
+    notes.push(
+      `These were recorded in different units (${[...units].map((u) => u || "no unit").join(", ")}), so they are not compared with each other.`,
+    );
+  }
 
   if (mixedProvenance) {
     // "Shown separately" is only true of the chart; in the brief this lands as prose, so the
     // sentence must not claim a separation the reader cannot see there.
     notes.push(
-      "Some of these were measured at a clinic and some were done at home. They are not the same kind of measurement.",
+      provenances.has("unknown")
+        ? "Where some of these were taken is not recorded. Readings taken in different settings are not the same kind of measurement."
+        : "Some of these were measured at a clinic and some were done at home. They are not the same kind of measurement.",
     );
   }
 
@@ -468,13 +501,17 @@ export function describe(series: Series): SeriesDescription {
     );
   }
 
-  if (!series.mixedCylinderForms) {
+  if (!series.mixedCylinderForms && !mixedUnits) {
     // Clinic measurements and home checks are never one series, so the arithmetic never runs
     // across both: a mixed series gets one set of sentences per kind, each saying which it is.
     const groups: { prefix: string; points: SeriesPoint[] }[] = mixedProvenance
       ? [
           { prefix: "Clinic readings: ", points: numeric.filter((p) => p.provenance === "clinic") },
           { prefix: "Home checks: ", points: numeric.filter((p) => p.provenance === "home") },
+          {
+            prefix: "Readings with no setting recorded: ",
+            points: numeric.filter((p) => p.provenance === "unknown"),
+          },
         ]
       : [{ prefix: "", points: numeric }];
     for (const group of groups) {

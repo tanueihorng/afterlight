@@ -8,7 +8,7 @@ import type { AllData } from "./db";
 import type { BodySystem, Eye, MeasurementKind } from "./models";
 import { MEASUREMENT_LABELS, MEASUREMENT_UNITS } from "./models";
 import { kindsOf } from "./body";
-import { bloodPressureSeries, bodySeries, seriesFor, type Series, type SeriesPoint } from "./trends";
+import { bloodPressureSeries, bodySeries, bodySeriesByUnit, seriesFor, type Series, type SeriesPoint } from "./trends";
 
 /** Shown even when empty, so the person sees where a value will go. */
 const HEADLINE: Record<BodySystem, MeasurementKind[]> = {
@@ -34,9 +34,9 @@ export interface OverviewCard {
 function cardFor(kind: MeasurementKind, eye: Eye, series: Series): OverviewCard {
   const latest = series.points[series.points.length - 1];
   return {
-    key: `${kind}-${eye}`,
+    key: `${kind}-${eye}${series.unitKey !== undefined ? `-${series.unitKey}` : ""}`,
     kind,
-    label: MEASUREMENT_LABELS[kind],
+    label: series.unitKey !== undefined ? series.label : MEASUREMENT_LABELS[kind],
     eye,
     latest,
     unit: latest?.unit ?? series.unit ?? MEASUREMENT_UNITS[kind][0],
@@ -57,7 +57,10 @@ export function overviewCards(data: AllData, system: BodySystem): OverviewCard[]
     } else if (kind === "blood_pressure") {
       cards.push(cardFor(kind, "not_applicable", bloodPressureSeries(data)[0]));
     } else {
-      cards.push(cardFor(kind, "not_applicable", bodySeries(data, kind)));
+      // A kind recorded in two units is two cards, so no first-and-latest pair crosses units.
+      const byUnit = bodySeriesByUnit(data, kind);
+      if (byUnit.length === 0) cards.push(cardFor(kind, "not_applicable", bodySeries(data, kind)));
+      else for (const series of byUnit) cards.push(cardFor(kind, "not_applicable", series));
     }
   }
   return cards;

@@ -41,7 +41,7 @@ export default function Overview() {
   const cards = useMemo(() => overviewCards(data, system), [data, system]);
   const series = useMemo(() => chartable(data, cards), [data, cards]);
   const [picked, setPicked] = useState<string | undefined>(undefined);
-  const keyOf = (s: Series) => `${s.kind}-${s.eye}`;
+  const keyOf = (s: Series) => `${s.kind}-${s.eye}${s.unitKey !== undefined ? `-${s.unitKey}` : ""}`;
   const shown = series.find((s) => keyOf(s) === picked) ?? series[0];
   const markers = useMemo(() => (shown ? treatmentMarkers(data, shown) : []), [data, shown]);
   const facts = shown ? seriesFacts(shown) : undefined;
@@ -191,6 +191,7 @@ export default function Overview() {
                     series={shown}
                     markers={markers.map((m, i) => ({ date: m.date, n: i + 1 }))}
                     variant="soft"
+                    markerListId="ov-markers-list"
                   />
                   {facts && (
                     <dl className="ovx-stats">
@@ -476,7 +477,7 @@ function MarkersCard({ series, markers }: { series?: Series; markers: TreatmentM
           {t("overview.markers_none")}
         </p>
       ) : (
-        <ol className="ovx-marker-list">
+        <ol className="ovx-marker-list" id="ov-markers-list">
           {markers.map((m, i) => (
             <li key={i}>
               <span className="ovx-marker-n" aria-hidden="true">
@@ -484,7 +485,7 @@ function MarkersCard({ series, markers }: { series?: Series; markers: TreatmentM
               </span>
               <span className="ovx-marker-text">
                 <span className="visually-hidden">{i + 1}. </span>
-                {m.label}
+                {m.text}
                 <span className="ovx-stat-date">
                   {formatDate(m.date)} · {SOURCE_LABELS[m.source]}
                   {!inside(m) && ` · ${t("overview.marker_outside")}`}

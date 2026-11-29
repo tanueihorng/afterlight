@@ -36,7 +36,7 @@ describe("Overview", () => {
     window.location.hash = "#/overview/heart";
     await renderWithStore(<Overview />, heartRecord, { tracked_systems: ["heart"] });
     expect(await screen.findAllByText("122/79")).not.toHaveLength(0);
-    expect(screen.getByText(/Started Amlodipine/)).toBeTruthy();
+    expect(screen.getByText(/Amlodipine started/)).toBeTruthy();
     // No eye content leaks into the heart view.
     expect(screen.queryByText("Intraocular pressure")).toBeNull();
     window.location.hash = "";

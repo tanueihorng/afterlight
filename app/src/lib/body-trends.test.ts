@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { treatmentMarkers as eyeMarkers } from "./eyedash";
 import {
   bloodPressureSeries,
   bodySeries,
+  describe as describeSeries,
   splitBloodPressure,
   systemSeries,
   treatmentMarkers,
@@ -86,15 +88,79 @@ describe("treatment markers", () => {
   });
 
   it("puts only that eye's procedures and the eyes' medicines on an eye chart", () => {
-    const labels = treatmentMarkers(data, seriesFor(data, "iop", "right")).map((m) => m.label);
-    expect(labels).toEqual(["Started Timolol", "vitrectomy"]);
+    const labels = treatmentMarkers(data, seriesFor(data, "iop", "right")).map((m) => m.text);
+    expect(labels).toEqual(["Timolol started", "Vitrectomy"]);
   });
 
   it("puts heart medicines on heart charts, with their stop date, and no eye surgery", () => {
     const [sys] = bloodPressureSeries(data);
-    expect(treatmentMarkers(data, sys).map((m) => [m.date, m.label])).toEqual([
-      ["2026-07-01", "Started Amlodipine"],
-      ["2026-09-01", "Stopped Amlodipine"],
+    expect(treatmentMarkers(data, sys).map((m) => [m.date, m.text])).toEqual([
+      ["2026-07-01", "Amlodipine started"],
+      ["2026-09-01", "Amlodipine stopped"],
     ]);
+  });
+});
+
+describe("treatment markers are the same on every page", () => {
+  it("gives the overview's eye chart the most recent injection that My Eyes marks", () => {
+    const data = anAllData({
+      medications: [
+        aMedication({
+          name: "Aflibercept",
+          eye: "right",
+          start_date: "2026-01-15",
+          pattern: "injection_series",
+          cycle_number: 3,
+          last_given: "2026-04-02",
+        }),
+      ],
+      measurements: [aMeasurement({ kind: "iop", value: "15", eye: "right", date: "2026-05-01" })],
+    });
+    const overview = treatmentMarkers(data, seriesFor(data, "iop", "right"));
+    expect(overview).toEqual(eyeMarkers(data, "right"));
+    expect(overview.map((m) => m.text)).toContain("Aflibercept (injection 3)");
+  });
+});
+
+
+describe("a body reading's setting is never guessed", () => {
+  const data = anAllData({
+    measurements: [
+      aMeasurement({ kind: "heart_rate", value: "62", unit: "bpm", eye: "not_applicable", date: "2026-09-01", source_type: "clinician_reported" }),
+      aMeasurement({ kind: "heart_rate", value: "71", unit: "bpm", eye: "not_applicable", date: "2026-09-08", source_type: "device_measurement" }),
+    ],
+  });
+
+  it("keeps a device reading with no setting off the clinic line", () => {
+    const [clinic, device] = bodySeries(data, "heart_rate").points;
+    expect(clinic.provenance).toBe("clinic");
+    expect(device.provenance).toBe("unknown");
+  });
+
+  it("does not compare readings across settings", () => {
+    const d = describeSeries(bodySeries(data, "heart_rate"));
+    expect(d.notes.join(" ")).toMatch(/where some of these were taken is not recorded/i);
+    expect(d.notes.join(" ")).not.toMatch(/higher|lower/);
+  });
+});
+
+describe("a kind recorded in two units", () => {
+  const data = anAllData({
+    measurements: [
+      aMeasurement({ kind: "spo2", value: "98", unit: "%", eye: "not_applicable", date: "2026-09-01", source_type: "patient_reported" }),
+      aMeasurement({ kind: "spo2", value: "0.98", unit: "fraction", eye: "not_applicable", date: "2026-09-08", source_type: "patient_reported" }),
+    ],
+  });
+
+  it("is two series, each saying its unit", () => {
+    const series = systemSeries(data, "heart").filter((s) => s.kind === "spo2");
+    expect(series.map((s) => s.label)).toEqual(["Blood oxygen (%)", "Blood oxygen (fraction)"]);
+    expect(series.map((s) => s.points.length)).toEqual([1, 1]);
+  });
+
+  it("never does arithmetic across the units", () => {
+    const d = describeSeries(bodySeries(data, "spo2"));
+    expect(d.notes.join(" ")).toMatch(/different units/);
+    expect(d.notes.join(" ")).not.toMatch(/lower|higher|%\s*lower/);
   });
 });

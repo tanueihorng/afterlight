@@ -1,7 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { Series } from "../lib/trends";
 import { formatDate } from "../lib/util";
-import { EYE_LABELS } from "../lib/models";
+import { EYE_LABELS, SOURCE_LABELS } from "../lib/models";
 
 /**
  * A small series chart, and the same data as a table.
@@ -17,6 +17,7 @@ export default function Chart({
   height: minHeight = 160,
   markers = [],
   variant = "plain",
+  markerListId,
 }: {
   series: Series;
   height?: number;
@@ -25,6 +26,11 @@ export default function Chart({
    * them, dashed gridlines and hollow points. Same data, same marks for home checks, same table.
    */
   variant?: "plain" | "soft";
+  /**
+   * The id of the page's list of these markers in words. The drawing points to it, so a screen
+   * reader reaches the list from the chart wherever the page places it.
+   */
+  markerListId?: string;
   /**
    * Dated events drawn as numbered lines across the chart (a treatment, a procedure). The caller
    * lists the same numbers in words; on the chart they only say "something happened here".
@@ -127,6 +133,8 @@ export default function Chart({
 
   const clinic = points.filter((p) => p.provenance === "clinic");
   const home = points.filter((p) => p.provenance === "home");
+  // Where the record does not say the setting, a reading is joined to nothing.
+  const unknown = points.filter((p) => p.provenance === "unknown");
 
   const soft = variant === "soft";
   const plotBottom = height - pad.bottom;
@@ -150,7 +158,9 @@ export default function Chart({
           height={height}
           role="img"
           aria-labelledby={`${id}-title`}
-          aria-describedby={`${id}-table`}
+          aria-describedby={
+            drawn.length > 0 && markerListId ? `${id}-table ${markerListId}` : `${id}-table`
+          }
         >
           <title id={`${id}-title`}>
             {series.label}, {EYE_LABELS[series.eye]},{" "}
@@ -158,7 +168,7 @@ export default function Chart({
               ? `one ${series.noun?.one ?? "reading"} on ${formatDate(points[0].date)}`
               : `${series.points.length} ${series.noun?.many ?? "readings"} from ${formatDate(points[0].date)} to ${formatDate(points[points.length - 1].date)}`}
             {drawn.length > 0 &&
-              `, ${drawn.length} treatment ${drawn.length === 1 ? "date" : "dates"} marked, listed below`}
+              `, ${drawn.length} treatment ${drawn.length === 1 ? "date" : "dates"} marked by number${markerListId ? ", listed in words with the chart" : ""}`}
           </title>
 
           {/* Two gridlines only: the extremes, labelled. Anything more is noise.
@@ -278,6 +288,20 @@ export default function Chart({
             />
           ))}
 
+          {unknown.map((p, i) => (
+            // A third shape: a hollow square, upright, so it reads as neither of the others.
+            <rect
+              key={`u${i}`}
+              x={x(p) - 4}
+              y={y(p) - 4}
+              width="8"
+              height="8"
+              fill="none"
+              stroke="var(--text-2)"
+              strokeWidth="2"
+            />
+          ))}
+
           <text
             x={stackDates ? 4 : pad.left}
             y={height - font * 0.35 - (stackDates ? Math.ceil(font * 1.3) : 0)}
@@ -311,6 +335,7 @@ export default function Chart({
               <th scope="col">Date</th>
               <th scope="col">Value</th>
               <th scope="col">How it was taken</th>
+              <th scope="col">Recorded as</th>
             </tr>
           </thead>
           <tbody>
@@ -323,19 +348,32 @@ export default function Chart({
                 </td>
                 <td>
                   {p.howLabel ??
-                    (p.provenance === "home" ? "Check done at home" : "Measured at a clinic")}
+                    (p.provenance === "home"
+                      ? "Check done at home"
+                      : p.provenance === "unknown"
+                        ? "Setting not recorded"
+                        : "Measured at a clinic")}
                   {p.method ? ` — ${p.method}` : ""}
                 </td>
+                <td>{SOURCE_LABELS[p.source]}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </details>
 
-      {home.length > 0 && clinic.length > 0 && (
+      {home.length > 0 && clinic.length > 0 && unknown.length === 0 && (
         <p className="muted" style={{ fontSize: "var(--fs-sm)" }}>
           Diamonds are checks you did yourself and circles are clinic measurements. They are not the
           same kind of measurement, so they are not joined into one line.
+        </p>
+      )}
+      {unknown.length > 0 && (clinic.length > 0 || home.length > 0) && (
+        <p className="muted" style={{ fontSize: "var(--fs-sm)" }}>
+          Upright squares are readings where the record does not say where they were taken
+          {clinic.length > 0 ? ", circles are clinic measurements" : ""}
+          {home.length > 0 ? ", diamonds are checks you did yourself" : ""}. Readings taken in
+          different settings are not joined into one line.
         </p>
       )}
     </figure>

@@ -36,7 +36,7 @@ test.describe("on a phone", () => {
     await page.goto("/");
     await page.getByRole("button", { name: /skip setup/i }).click();
 
-    for (const route of ["today", "what-i-see", "timeline", "my-eyes", "imaging", "appointments", "settings"]) {
+    for (const route of ["today", "overview", "what-i-see", "timeline", "my-eyes", "imaging", "appointments", "settings"]) {
       await page.goto(`/#/${route}`);
       await page.waitForTimeout(250);
       const overflow = await page.evaluate(
@@ -44,6 +44,20 @@ test.describe("on a phone", () => {
       );
       expect(overflow, `${route} scrolls sideways by ${overflow}px`).toBeLessThanOrEqual(1);
     }
+  });
+
+  test("reflows the overview at 320px wide with text at 200%", async ({ page }) => {
+    // WCAG 1.4.10: the largest app text size on the narrowest phone must not need sideways scroll.
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto("/");
+    await page.getByRole("button", { name: /skip setup/i }).click();
+    await page.goto("/#/overview");
+    await page.evaluate(() => document.documentElement.style.setProperty("--type-scale", "2"));
+    await expect(page.getByRole("region", { name: "What you're tracking" })).toBeVisible();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow, `overview scrolls sideways by ${overflow}px`).toBeLessThanOrEqual(1);
   });
 
   test("keeps the daily entry to a handful of taps", async ({ page }) => {

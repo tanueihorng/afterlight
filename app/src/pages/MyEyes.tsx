@@ -417,12 +417,13 @@ function BaselineModal({ eye, onClose }: { eye: EyeSide; onClose: () => void }) 
 
 function MeasurementModal({ onClose }: { onClose: () => void }) {
   const store = useStore();
-  const [m, setM] = useState({ kind: "visual_acuity", eye: "right" as Eye, date: todayLocal(), value: "", unit: "", note: "", source_type: "clinician_reported", source_document_id: "" });
+  const [m, setM] = useState({ kind: "visual_acuity", eye: "right" as Eye, date: todayLocal(), value: "", unit: "", note: "", source_type: "", source_document_id: "" });
   const tracked = trackedSystems(store.meta);
-  // Heart readings are offered only to someone who tracks the heart. Blood pressure was offered
-  // before body systems existed, so it stays available to everyone.
-  const kinds = (Object.keys(MEASUREMENT_LABELS) as MeasurementKind[]).filter(
-    (k) => k === "blood_pressure" || tracked.includes(systemOfKind(k)),
+  // Heart readings, blood pressure among them, are offered only to someone who tracks the heart:
+  // a reading saved here must have a chart the person can reach, and the heart's charts appear
+  // only once it is tracked. Readings already saved are kept and reappear when it is turned on.
+  const kinds = (Object.keys(MEASUREMENT_LABELS) as MeasurementKind[]).filter((k) =>
+    tracked.includes(systemOfKind(k)),
   );
   const bodyWide = systemOfKind(m.kind as MeasurementKind) !== "eyes";
   const pickKind = (kind: string) => {
@@ -468,7 +469,11 @@ function MeasurementModal({ onClose }: { onClose: () => void }) {
       </div>
       <Field label="Unit (optional)"><input type="text" value={m.unit} onChange={(e) => setM({ ...m, unit: e.target.value })} placeholder="e.g. mmHg" /></Field>
       <Field label="Source">
-        <select value={m.source_type} onChange={(e) => setM({ ...m, source_type: e.target.value })}>
+        {/* No default: a guessed source would put a home reading on a clinic line. */}
+        <select required value={m.source_type} onChange={(e) => setM({ ...m, source_type: e.target.value })}>
+          <option value="" disabled>
+            Choose who recorded it
+          </option>
           <option value="clinician_reported">Clinician documented</option>
           <option value="device_measurement">Device measurement</option>
           <option value="patient_reported">Patient reported</option>
@@ -488,7 +493,11 @@ function MeasurementModal({ onClose }: { onClose: () => void }) {
         <button className="btn" onClick={onClose}>Cancel</button>
         <button
           className="btn primary"
-          disabled={!m.value.trim() || (m.source_type === "document_extracted" && !m.source_document_id)}
+          disabled={
+            !m.value.trim() ||
+            !m.source_type ||
+            (m.source_type === "document_extracted" && !m.source_document_id)
+          }
           onClick={async () => {
             const rec: Measurement = newRecord({
               date: m.date,
