@@ -25,6 +25,7 @@ marked blocked.
 | 14 | Interactive cornea, retina and layer inspection | done | phase-11-baseline-contract | 2026-09-13 | Cutaway default, accessible structure list, picking, focus-on-request, labelled layer magnification, in-place reset; copy registered for clinical review; verify clean |
 | 15 | Bring the original explorer to the same model quality | done | phase-11-baseline-contract | 2026-09-13 | Model embedded via generated adapter block; primitives replaced, lids removed, cut caps live; regression matrix in docs/eye-realism/phase-15-explorer.md |
 | 16 | Visual review, performance and offline completion gate | done, one capture-tooling gap | phase-11-baseline-contract | 2026-09-13 | Muscle-cone apex corrected (real defect from phase 12), 12 MB cap enforced, 32 settled final captures, acceptance report at docs/eye-realism/acceptance.md; report JSON incomplete (last phone click intercepted) — closed 2026-11-18 by a full rerun, see acceptance.md |
+| 17 | Body-ready model, heart pilot, overview dashboard | done, pending review | phase-17-body-dashboard | 2026-10-31 | Overview page (hero + rail + chart with treatment markers), heart readings entered by hand, tracked systems in Settings; no migration. **Reviewer subagents not run; heart clinical-review pack not written**; Apple Health import is next |
 | 18 | Native dialog and popover | done | phase-18-native-dialog | 2026-11-16 | 5 overlays on `<dialog>`+`showModal()`, header menus on `popover="auto"`; verify 721 tests; 164 e2e pass desktop + iPhone WebKit |
 | 19 | My Eyes dashboard (clinical-dashboard look, eyes only) | done, pending clinical review | chore/loose-ends | 2026-11-18 | Measurement cards placed against the person's own readings, trend chart with numbered treatment dates; acuity notes rewritten; a11y + clinical-copy reviews applied |
 
@@ -74,7 +75,8 @@ scope cut, or a decision a future agent would otherwise have to re-derive.
   return (no caller does this today); no real-device VoiceOver pass.
 - **2026-11-16** — Phase 18 started: overlays move to native `<dialog>`/`popover`. Numbered 18
   because 17 is the body dashboard on its own branch.
-
+- **2026-10-31** — Phase 17 finished. `npm run verify` clean (729 tests). Checked in the browser at desktop and phone width with demo data plus two blood pressure readings and a heart medicine. Not done: reviewer subagents, the heart clinical-review pack (explainers, emergency sentence), a stored body location on symptoms and diagnoses, a brief scoped by system.
+- **2026-10-31** — Phase 17 started on `phase-17-body-dashboard` (branched from `fix/stored-provenance`). Body system is derived from measurement kind, not stored, so no migration.
 - **2026-09-23** — Existing-feature reliability and usability pass finished. Fixed committed-write
   visibility and reload behavior, made Today’s timeline action show the saved observations (including
   older entries), prevented 3D drag/cancel from selecting anatomy, hid fullscreen where unsupported,

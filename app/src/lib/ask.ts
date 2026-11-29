@@ -391,8 +391,32 @@ export function askRecords(data: AllData, rawQuestion: string): AskAnswer {
   }
 
   // ---- 8. Measurement trends ("what is my eye pressure") ------------------
-  if (/(pressure|iop|acuity|thickness|measurement)/.test(q)) {
-    const kind = /pressure|iop/.test(q) ? "iop" : /acuity/.test(q) ? "visual_acuity" : /thickness|cct/.test(q) ? "cct" : undefined;
+  if (
+    /(pressure|\biop\b|acuity|thickness|measurement|heart rate|pulse|\bhrv\b|sdnn|variability|oxygen|spo2|vo2|\bbp\b)/.test(q)
+  ) {
+    // Most specific first: "heart rate variability" and "walking heart rate" both contain "heart
+    // rate", and blood pressure is checked before "pressure" alone, which in an eye record is IOP.
+    const kind: MeasurementKind | undefined = /blood pressure|\bbp\b/.test(q)
+      ? "blood_pressure"
+      : /\bhrv\b|sdnn|variability/.test(q)
+        ? "hrv_sdnn"
+        : /walking (heart rate|pulse)/.test(q)
+          ? "walking_heart_rate"
+          : /resting (heart rate|pulse)/.test(q)
+            ? "resting_heart_rate"
+            : /heart rate|pulse/.test(q)
+              ? "heart_rate"
+              : /oxygen|spo2/.test(q)
+                ? "spo2"
+                : /vo2/.test(q)
+                  ? "vo2_max"
+                  : /pressure|\biop\b/.test(q)
+                    ? "iop"
+                    : /acuity/.test(q)
+                      ? "visual_acuity"
+                      : /thickness|cct/.test(q)
+                        ? "cct"
+                        : undefined;
     const list = data.measurements
       .filter((m) => m.source_type !== "document_extracted" || m.confirmed === true)
       .filter((m) => (kind ? m.kind === kind : true))
@@ -403,7 +427,7 @@ export function askRecords(data: AllData, rawQuestion: string): AskAnswer {
       lines: [
         `${list.length} ${kind ? MEASUREMENT_LABELS[kind].toLowerCase() : "measurement"} record${list.length === 1 ? "" : "s"} stored, most recent first:`,
         ...list.slice(0, 8).map(
-          (m) => `• ${formatDate(m.date)} — ${eyeWord(m.eye)}: ${m.value}${m.unit ? ` ${m.unit}` : ""}${m.note ? ` (${m.note})` : ""}`,
+          (m) => `• ${formatDate(m.date)} — ${m.eye === "not_applicable" ? "" : `${eyeWord(m.eye)}: `}${m.value}${m.unit ? ` ${m.unit}` : ""}${m.note ? ` (${m.note})` : ""}`,
         ),
       ],
       citations: list.slice(0, 4).map((m) => ({
@@ -565,6 +589,8 @@ function lastIntent(data: AllData, q: string, parsed: ReturnType<typeof parseQue
 }
 
 function trendIntent(data: AllData, q: string, parsed: ReturnType<typeof parseQuery>): AskAnswer | null {
+  // Readings that are not about one eye are answered by the measurement list, not a per-eye trend.
+  if (/blood pressure|\bbp\b|heart rate|pulse|oxygen|spo2|vo2/.test(q)) return null;
   const kind = /pressure|iop/.test(q)
     ? "iop"
     : /acuity|vision/.test(q)

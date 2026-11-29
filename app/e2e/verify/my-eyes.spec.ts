@@ -59,6 +59,9 @@ test.describe("my eyes — the clinical record", () => {
     await dialog.getByLabel(/type/i).selectOption("iop");
     await expect(save).toBeDisabled();
     await dialog.getByPlaceholder(/e\.g\. 14/).fill("15");
+    // No source is assumed: a guessed one could put a home reading on a clinic line.
+    await expect(save).toBeDisabled();
+    await dialog.getByRole("combobox", { name: "Source" }).selectOption("clinician_reported");
     await expect(save).toBeEnabled();
     await dialog.getByRole("button", { name: /save measurement/i }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);

@@ -35,3 +35,6 @@ app/scripts/debug-*.mjs
 promo/afterlight-intro.mp4
 app/memory.log
 app/browser.log
+
+# third-party design references (© their owners); local only, never committed
+docs/vision-board/

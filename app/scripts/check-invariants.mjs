@@ -150,6 +150,12 @@ if (!/not a reconstruction of your own|not your (eye|anatomy)|generic and educat
   fail(visualize, 0, "generic-boundary", "Visualize is missing its 'generic, not your eye' boundary");
 }
 
+// The overview puts a generic eye beside the person's own values, so it carries its own boundary.
+const overview = join(srcDir, "pages/Overview.tsx");
+if (existsSync(overview) && !/this is not your eye/i.test(readFileSync(overview, "utf8"))) {
+  fail(overview, 0, "generic-boundary", "Overview's generic eye is missing its 'not your eye' boundary");
+}
+
 /* ---------- 6. Self-tests are never presented as clinical measurements ---------- */
 
 const selfTestFiles = files.filter(

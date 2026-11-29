@@ -11,6 +11,7 @@ type Mode = "search" | "ask";
 
 const ROUTE_LABELS: Record<Route, string> = {
   today: "Today",
+  overview: "Overview",
   "what-i-see": "What I See",
   timeline: "Timeline",
   "my-eyes": "My Eyes",

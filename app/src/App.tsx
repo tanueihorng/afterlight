@@ -9,6 +9,7 @@ import TimelinePage from "./pages/TimelinePage";
 // and the 3D explorer are all things you open deliberately, not on the way to recording a day.
 const WhatISee = lazy(() => import("./pages/WhatISee"));
 const MyEyes = lazy(() => import("./pages/MyEyes"));
+const Overview = lazy(() => import("./pages/Overview"));
 const SelfTests = lazy(() => import("./pages/SelfTests"));
 const Imaging = lazy(() => import("./pages/Imaging"));
 const Appointments = lazy(() => import("./pages/Appointments"));
@@ -27,11 +28,12 @@ import { AppearancePanel, Dock, Popover, useFluidSurfaces } from "./components/C
 const PRIMARY: Route[] = ["today", "what-i-see", "timeline", "appointments"];
 
 /** The desktop dock has room for one more; the rest sit behind its "More" menu. */
-const DOCK: Route[] = ["today", "what-i-see", "timeline", "my-eyes", "appointments"];
+const DOCK: Route[] = ["today", "overview", "what-i-see", "timeline", "my-eyes", "appointments"];
 
 /** Labels are looked up per render, so switching language does not need a reload. */
 const NAV: { route: Route; key: MessageKey; icon: IconName }[] = [
   { route: "today", key: "nav.today", icon: "today" },
+  { route: "overview", key: "nav.overview", icon: "overview" },
   { route: "what-i-see", key: "nav.what_i_see", icon: "see" },
   { route: "timeline", key: "nav.timeline", icon: "timeline" },
   { route: "my-eyes", key: "nav.my_eyes", icon: "eyes" },
@@ -257,6 +259,7 @@ export default function App() {
               }
             >
               {route === "today" && <Today />}
+              {route === "overview" && <Overview />}
               {route === "what-i-see" && <WhatISee />}
               {route === "timeline" && <TimelinePage />}
               {route === "my-eyes" && <MyEyes />}

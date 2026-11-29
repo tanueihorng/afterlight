@@ -82,6 +82,12 @@ const PATHS = {
       <circle cx="19" cy="12" r="1.6" fill="currentColor" />
     </>
   ),
+  overview: <path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z" />,
+  minus: <path d="M5 12h14" />,
+  expand: <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />,
+  chevron: <path d="m9 6 6 6-6 6" />,
+  "arrow-out": <path d="M7 17 17 7M8 7h9v9" />,
+  heart: <path d="M12 20s-7.5-4.6-7.5-10.1A4.4 4.4 0 0 1 12 7.3a4.4 4.4 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z" />,
   check: <path d="M20 6 9 17l-5-5" />,
   plus: <path d="M12 5v14M5 12h14" />,
   pen: <path d="M16 3.5 20.5 8 8 20.5H3.5V16z" />,

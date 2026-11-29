@@ -13,6 +13,7 @@ import Settings from "./Settings";
 import Visualize from "./Visualize";
 import SelfTests from "./SelfTests";
 import WhatISee from "./WhatISee";
+import Overview from "./Overview";
 import {
   aBaseline,
   aDiagnosis,
@@ -48,6 +49,7 @@ const populated = {
 
 const pages: [string, () => JSX.Element][] = [
   ["Today", Today],
+  ["Overview", Overview],
   ["What I See", WhatISee],
   ["Timeline", TimelinePage],
   ["My Eyes", MyEyes],

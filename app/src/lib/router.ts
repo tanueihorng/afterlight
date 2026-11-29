@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 export const ROUTES = [
   "today",
+  "overview",
   "what-i-see",
   "timeline",
   "my-eyes",

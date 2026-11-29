@@ -167,3 +167,20 @@ describe.each([
     }
   });
 });
+
+describe("the overview chart line", () => {
+  // The overview keeps its own palette; the line through the clinic readings carries content, so
+  // it must clear the non-text minimum against the card it is drawn on, in every theme.
+  const page = parseTokens(css, ".ovx");
+  it.each(THEMES)("clears the minimum in the $name theme", ({ selector, uiMin }) => {
+    const theme = tokensFor(selector);
+    const own = selector === ":root" ? {} : parseTokens(css, `:root${selector} .ovx`);
+    let line = own["--ov-line"] ?? page["--ov-line"];
+    const ref = line.match(/^var\((--[\w-]+)\)$/);
+    if (ref) line = theme[ref[1]];
+    const card = colour(theme, "--bg-elev", parseColor("#000000")!);
+    const stroke = over(line, card);
+    expect(stroke, `--ov-line (${line})`).toBeTruthy();
+    expect(contrastRatio(stroke!, card)).toBeGreaterThanOrEqual(uiMin);
+  });
+});

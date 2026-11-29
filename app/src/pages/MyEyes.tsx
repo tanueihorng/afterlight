@@ -3,8 +3,10 @@ import { useStore, newRecord } from "../lib/store";
 import {
   EYE_LABELS,
   MEASUREMENT_LABELS,
+  MEASUREMENT_UNITS,
   type Eye,
   type Measurement,
+  type MeasurementKind,
   LENS_LABELS,
   type LensType,
   type Prescription,
@@ -18,12 +20,16 @@ import { DiagnosisModal, MedicationModal, ProcedureModal } from "../components/R
 import { formatDate, isoToDateOnly, localNaiveNow, nowISO, todayLocal } from "../lib/util";
 import { t } from "../lib/i18n";
 import { routeParams } from "../lib/router";
+import { systemOfKind, trackedSystems } from "../lib/body";
 
 type EyeSide = "right" | "left";
 type ModalKind = "baseline" | "diagnosis" | "procedure" | "medication" | "measurement" | "prescription" | null;
 
 export default function MyEyes() {
-  const [modal, setModal] = useState<ModalKind>(null);
+  // `#/my-eyes/add-measurement` opens the measurement form, for the overview's "Add a reading".
+  const [modal, setModal] = useState<ModalKind>(() =>
+    routeParams()[0] === "add-measurement" ? "measurement" : null,
+  );
   const [editEye, setEditEye] = useState<EyeSide>("right");
   const [editRx, setEditRx] = useState<Prescription | undefined>(undefined);
   const [editProc, setEditProc] = useState<Procedure | undefined>(undefined);
@@ -411,32 +417,63 @@ function BaselineModal({ eye, onClose }: { eye: EyeSide; onClose: () => void }) 
 
 function MeasurementModal({ onClose }: { onClose: () => void }) {
   const store = useStore();
-  const [m, setM] = useState({ kind: "visual_acuity", eye: "right" as Eye, date: todayLocal(), value: "", unit: "", note: "", source_type: "clinician_reported", source_document_id: "" });
+  const [m, setM] = useState({ kind: "visual_acuity", eye: "right" as Eye, date: todayLocal(), value: "", unit: "", note: "", source_type: "", source_document_id: "" });
+  const tracked = trackedSystems(store.meta);
+  // Heart readings, blood pressure among them, are offered only to someone who tracks the heart:
+  // a reading saved here must have a chart the person can reach, and the heart's charts appear
+  // only once it is tracked. Readings already saved are kept and reappear when it is turned on.
+  const kinds = (Object.keys(MEASUREMENT_LABELS) as MeasurementKind[]).filter((k) =>
+    tracked.includes(systemOfKind(k)),
+  );
+  const bodyWide = systemOfKind(m.kind as MeasurementKind) !== "eyes";
+  const pickKind = (kind: string) => {
+    const wide = systemOfKind(kind as MeasurementKind) !== "eyes";
+    setM({
+      ...m,
+      kind,
+      // A heart reading is not about an eye; an eye reading needs one chosen again.
+      eye: wide ? "not_applicable" : m.eye === "not_applicable" ? "right" : m.eye,
+      unit: wide ? (MEASUREMENT_UNITS[kind as MeasurementKind][0] ?? "") : m.unit,
+    });
+  };
+  const placeholder =
+    m.kind === "blood_pressure" ? "e.g. 120/80" : m.kind === "iop" ? "e.g. 14" : bodyWide ? "e.g. 58" : "e.g. 20/25";
   return (
     <Modal title="Add measurement" onClose={onClose}>
       <div className="grid-2">
         <Field label="Type">
-          <select value={m.kind} onChange={(e) => setM({ ...m, kind: e.target.value })}>
-            {(Object.keys(MEASUREMENT_LABELS) as (keyof typeof MEASUREMENT_LABELS)[]).map((k) => (
+          <select value={m.kind} onChange={(e) => pickKind(e.target.value)}>
+            {kinds.map((k) => (
               <option key={k} value={k}>{MEASUREMENT_LABELS[k]}</option>
             ))}
           </select>
         </Field>
-        <Field label="Eye">
-          <select value={m.eye} onChange={(e) => setM({ ...m, eye: e.target.value as Eye })}>
-            <option value="right">Right Eye (OD)</option>
-            <option value="left">Left Eye (OS)</option>
-            <option value="both">Both Eyes (OU)</option>
-          </select>
-        </Field>
+        {bodyWide ? (
+          <div className="field">
+            <span className="field-label">Eye</span>
+            <p className="muted" style={{ margin: "10px 0 0" }}>Not eye-specific</p>
+          </div>
+        ) : (
+          <Field label="Eye">
+            <select value={m.eye} onChange={(e) => setM({ ...m, eye: e.target.value as Eye })}>
+              <option value="right">Right Eye (OD)</option>
+              <option value="left">Left Eye (OS)</option>
+              <option value="both">Both Eyes (OU)</option>
+            </select>
+          </Field>
+        )}
       </div>
       <div className="grid-2">
         <Field label="Date"><input type="date" value={m.date} onChange={(e) => setM({ ...m, date: e.target.value })} /></Field>
-        <Field label="Value"><input type="text" value={m.value} onChange={(e) => setM({ ...m, value: e.target.value })} placeholder={m.kind === "iop" ? "e.g. 14" : "e.g. 20/25"} /></Field>
+        <Field label="Value"><input type="text" value={m.value} onChange={(e) => setM({ ...m, value: e.target.value })} placeholder={placeholder} /></Field>
       </div>
       <Field label="Unit (optional)"><input type="text" value={m.unit} onChange={(e) => setM({ ...m, unit: e.target.value })} placeholder="e.g. mmHg" /></Field>
       <Field label="Source">
-        <select value={m.source_type} onChange={(e) => setM({ ...m, source_type: e.target.value })}>
+        {/* No default: a guessed source would put a home reading on a clinic line. */}
+        <select required value={m.source_type} onChange={(e) => setM({ ...m, source_type: e.target.value })}>
+          <option value="" disabled>
+            Choose who recorded it
+          </option>
           <option value="clinician_reported">Clinician documented</option>
           <option value="device_measurement">Device measurement</option>
           <option value="patient_reported">Patient reported</option>
@@ -456,7 +493,11 @@ function MeasurementModal({ onClose }: { onClose: () => void }) {
         <button className="btn" onClick={onClose}>Cancel</button>
         <button
           className="btn primary"
-          disabled={!m.value.trim() || (m.source_type === "document_extracted" && !m.source_document_id)}
+          disabled={
+            !m.value.trim() ||
+            !m.source_type ||
+            (m.source_type === "document_extracted" && !m.source_document_id)
+          }
           onClick={async () => {
             const rec: Measurement = newRecord({
               date: m.date,

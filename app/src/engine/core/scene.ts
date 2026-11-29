@@ -72,6 +72,8 @@ export interface EyeSceneOptions {
   reducedMotion: boolean;
   /** Illustrative retina/choroid wall magnification; labelled as such in the UI. */
   layerMagnification?: number;
+  /** Clear to transparent so the eye sits on the page's own surface. Fixed for a scene's life. */
+  transparent?: boolean;
 }
 
 export const DEFAULT_SCENE: EyeSceneOptions = {
@@ -151,12 +153,12 @@ export class EyeScene {
 
     this.camera = new PerspectiveCamera(28, 1, 0.01, 100);
     this.camera.position.set(0, 0, 7.2);
-    this.scene.background = new Color(0x141009);
+    this.scene.background = this.options.transparent ? null : new Color(0x141009);
 
     this.renderer = new WebGLRenderer({
       canvas,
       antialias: this.tier !== "low",
-      alpha: false,
+      alpha: this.options.transparent === true,
       powerPreference: "high-performance",
     });
     this.renderer.outputColorSpace = SRGBColorSpace;

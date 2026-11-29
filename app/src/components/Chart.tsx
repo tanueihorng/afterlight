@@ -1,7 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { Series } from "../lib/trends";
 import { formatDate } from "../lib/util";
-import { EYE_LABELS } from "../lib/models";
+import { EYE_LABELS, SOURCE_LABELS } from "../lib/models";
 
 /**
  * A small series chart, and the same data as a table.
@@ -16,9 +16,21 @@ export default function Chart({
   series,
   height: minHeight = 160,
   markers = [],
+  variant = "plain",
+  markerListId,
 }: {
   series: Series;
   height?: number;
+  /**
+   * "soft" draws the overview's look: a curve through the clinic readings that never overshoots
+   * them, dashed gridlines and hollow points. Same data, same marks for home checks, same table.
+   */
+  variant?: "plain" | "soft";
+  /**
+   * The id of the page's list of these markers in words. The drawing points to it, so a screen
+   * reader reaches the list from the chart wherever the page places it.
+   */
+  markerListId?: string;
   /**
    * Dated events drawn as numbered lines across the chart (a treatment, a procedure). The caller
    * lists the same numbers in words; on the chart they only say "something happened here".
@@ -121,6 +133,21 @@ export default function Chart({
 
   const clinic = points.filter((p) => p.provenance === "clinic");
   const home = points.filter((p) => p.provenance === "home");
+  // Where the record does not say the setting, a reading is joined to nothing.
+  const unknown = points.filter((p) => p.provenance === "unknown");
+
+  const soft = variant === "soft";
+  const plotBottom = height - pad.bottom;
+  const curve = soft && clinic.length > 1 ? monotonePath(clinic.map((p) => [x(p), y(p)])) : "";
+  // Four evenly spaced gridlines in the soft look, labelled with plain numbers. Acuity keeps only
+  // its two labelled extremes: its axis is logMAR, a number nobody reads their vision in.
+  const softGrid =
+    soft && !series.invertForDisplay && max > min
+      ? [0, 1 / 3, 2 / 3, 1].map((f) => ({
+          yy: pad.top + (1 - f) * (plotBottom - pad.top),
+          label: format(min + f * (max - min)),
+        }))
+      : [];
 
   return (
     <figure style={{ margin: "12px 0" }}>
@@ -131,7 +158,9 @@ export default function Chart({
           height={height}
           role="img"
           aria-labelledby={`${id}-title`}
-          aria-describedby={`${id}-table`}
+          aria-describedby={
+            drawn.length > 0 && markerListId ? `${id}-table ${markerListId}` : `${id}-table`
+          }
         >
           <title id={`${id}-title`}>
             {series.label}, {EYE_LABELS[series.eye]},{" "}
@@ -139,13 +168,29 @@ export default function Chart({
               ? `one ${series.noun?.one ?? "reading"} on ${formatDate(points[0].date)}`
               : `${series.points.length} ${series.noun?.many ?? "readings"} from ${formatDate(points[0].date)} to ${formatDate(points[points.length - 1].date)}`}
             {drawn.length > 0 &&
-              `, ${drawn.length} treatment ${drawn.length === 1 ? "date" : "dates"} marked, listed below`}
+              `, ${drawn.length} treatment ${drawn.length === 1 ? "date" : "dates"} marked by number${markerListId ? ", listed in words with the chart" : ""}`}
           </title>
 
           {/* Two gridlines only: the extremes, labelled. Anything more is noise.
             Labelled with the value as it was written — "20/200", not the logMAR the axis uses,
             which means nothing to the person whose record this is. */}
-          {(min === max ? [min] : [min, max]).map((value, i) => {
+          {softGrid.map((g, i) => (
+            <g key={`g${i}`}>
+              <line
+                x1={pad.left}
+                x2={width - pad.right}
+                y1={g.yy}
+                y2={g.yy}
+                stroke="var(--border-soft)"
+                strokeDasharray="3 4"
+              />
+              <text x={4} y={g.yy + font * 0.35} fontSize={font} fill="var(--text-3)">
+                {g.label}
+              </text>
+            </g>
+          ))}
+
+          {softGrid.length === 0 && (min === max ? [min] : [min, max]).map((value, i) => {
             const yy =
               pad.top + (series.invertForDisplay === (i === 0) ? 0 : height - pad.top - pad.bottom);
             const label = points.find((p) => p.value === value)?.raw ?? String(value);
@@ -195,7 +240,17 @@ export default function Chart({
           })}
 
           {/* Clinic readings joined; home checks left as separate marks. */}
-          {clinic.length > 1 && (
+          {soft && curve && (
+            <path
+              d={curve}
+              fill="none"
+              stroke="var(--ov-line, var(--accent-strong))"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          )}
+          {!soft && clinic.length > 1 && (
             <polyline
               points={clinic.map((p) => `${x(p)},${y(p)}`).join(" ")}
               fill="none"
@@ -203,9 +258,21 @@ export default function Chart({
               strokeWidth="2"
             />
           )}
-          {clinic.map((p, i) => (
-            <circle key={`c${i}`} cx={x(p)} cy={y(p)} r="4" fill="var(--accent-strong)" />
-          ))}
+          {clinic.map((p, i) =>
+            soft ? (
+              <circle
+                key={`c${i}`}
+                cx={x(p)}
+                cy={y(p)}
+                r="3.5"
+                fill="var(--bg-elev)"
+                stroke="var(--ov-line, var(--accent-strong))"
+                strokeWidth="2"
+              />
+            ) : (
+              <circle key={`c${i}`} cx={x(p)} cy={y(p)} r="4" fill="var(--accent-strong)" />
+            ),
+          )}
           {home.map((p, i) => (
             // A different shape, not just a different colour.
             <rect
@@ -215,6 +282,20 @@ export default function Chart({
               width="8"
               height="8"
               transform={`rotate(45 ${x(p)} ${y(p)})`}
+              fill="none"
+              stroke="var(--text-2)"
+              strokeWidth="2"
+            />
+          ))}
+
+          {unknown.map((p, i) => (
+            // A third shape: a hollow square, upright, so it reads as neither of the others.
+            <rect
+              key={`u${i}`}
+              x={x(p) - 4}
+              y={y(p) - 4}
+              width="8"
+              height="8"
               fill="none"
               stroke="var(--text-2)"
               strokeWidth="2"
@@ -254,28 +335,45 @@ export default function Chart({
               <th scope="col">Date</th>
               <th scope="col">Value</th>
               <th scope="col">How it was taken</th>
+              <th scope="col">Recorded as</th>
             </tr>
           </thead>
           <tbody>
             {series.points.map((p, i) => (
               <tr key={i}>
                 <td>{formatDate(p.date)}</td>
-                <td>{p.unit ? `${p.raw} ${p.unit}` : p.raw}</td>
+                <td>
+                  {p.unit ? `${p.raw} ${p.unit}` : p.raw}
+                  {p.written && p.written !== p.raw ? ` (written as ${p.written})` : ""}
+                </td>
                 <td>
                   {p.howLabel ??
-                    (p.provenance === "home" ? "Check done at home" : "Measured at a clinic")}
+                    (p.provenance === "home"
+                      ? "Check done at home"
+                      : p.provenance === "unknown"
+                        ? "Setting not recorded"
+                        : "Measured at a clinic")}
                   {p.method ? ` — ${p.method}` : ""}
                 </td>
+                <td>{SOURCE_LABELS[p.source]}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </details>
 
-      {home.length > 0 && clinic.length > 0 && (
+      {home.length > 0 && clinic.length > 0 && unknown.length === 0 && (
         <p className="muted" style={{ fontSize: "var(--fs-sm)" }}>
           Diamonds are checks you did yourself and circles are clinic measurements. They are not the
           same kind of measurement, so they are not joined into one line.
+        </p>
+      )}
+      {unknown.length > 0 && (clinic.length > 0 || home.length > 0) && (
+        <p className="muted" style={{ fontSize: "var(--fs-sm)" }}>
+          Upright squares are readings where the record does not say where they were taken
+          {clinic.length > 0 ? ", circles are clinic measurements" : ""}
+          {home.length > 0 ? ", diamonds are checks you did yourself" : ""}. Readings taken in
+          different settings are not joined into one line.
         </p>
       )}
     </figure>
@@ -315,4 +413,50 @@ export function layoutBadges(xs: number[], font: number, width: number) {
     }
   }
   return { badge, rowGap, slots, rows: rowsLast.length };
+}
+
+/**
+ * A smooth path through the points that never rises above or dips below a reading between two
+ * readings (monotone cubic, Fritsch–Carlson). A curve that overshoots would draw values nobody
+ * measured.
+ */
+function monotonePath(pts: [number, number][]): string {
+  const n = pts.length;
+  if (n < 2) return "";
+  const dx: number[] = [];
+  const slope: number[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    dx.push(pts[i + 1][0] - pts[i][0] || 1e-6);
+    slope.push((pts[i + 1][1] - pts[i][1]) / dx[i]);
+  }
+  const tangent: number[] = [slope[0]];
+  for (let i = 1; i < n - 1; i++) {
+    tangent.push(slope[i - 1] * slope[i] <= 0 ? 0 : (slope[i - 1] + slope[i]) / 2);
+  }
+  tangent.push(slope[n - 2]);
+  for (let i = 0; i < n - 1; i++) {
+    if (slope[i] === 0) {
+      tangent[i] = 0;
+      tangent[i + 1] = 0;
+      continue;
+    }
+    const a = tangent[i] / slope[i];
+    const b = tangent[i + 1] / slope[i];
+    const h = a * a + b * b;
+    if (h > 9) {
+      const k = 3 / Math.sqrt(h);
+      tangent[i] = k * a * slope[i];
+      tangent[i + 1] = k * b * slope[i];
+    }
+  }
+  let d = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 0; i < n - 1; i++) {
+    const third = dx[i] / 3;
+    d += ` C${pts[i][0] + third},${pts[i][1] + tangent[i] * third} ${pts[i + 1][0] - third},${pts[i + 1][1] - tangent[i + 1] * third} ${pts[i + 1][0]},${pts[i + 1][1]}`;
+  }
+  return d;
+}
+
+function format(n: number): string {
+  return Number.isInteger(n) ? String(n) : n.toFixed(1).replace(/\.0$/, "");
 }

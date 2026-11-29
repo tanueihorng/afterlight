@@ -4,7 +4,8 @@
 
 import { useState } from "react";
 import { useStore, newRecord } from "../lib/store";
-import { medicationSource, type Diagnosis, type Eye, type Medication, type Procedure } from "../lib/models";
+import { medicationSource, type BodySystem, type Diagnosis, type Eye, type Medication, type Procedure } from "../lib/models";
+import { SYSTEM_LABELS, trackedSystems } from "../lib/body";
 import { Field, Modal } from "./ui";
 import { nowISO, todayLocal } from "../lib/util";
 
@@ -150,9 +151,25 @@ export function ProcedureModal({ existing, onClose }: { existing?: Procedure; on
 
 export function MedicationModal({ onClose }: { onClose: () => void }) {
   const store = useStore();
-  const [m, setM] = useState({ name: "", kind: "prescription", eye: "right" as Eye, dose: "", frequency: "", start_date: todayLocal(), end_date: "", prescribed_by: "", reason: "" });
+  const [m, setM] = useState({ name: "", kind: "prescription", eye: "right" as Eye, system: "eyes" as BodySystem, dose: "", frequency: "", start_date: todayLocal(), end_date: "", prescribed_by: "", reason: "" });
+  const tracked = trackedSystems(store.meta);
   return (
     <Modal title="Add medication" onClose={onClose}>
+      {tracked.length > 1 && (
+        <Field label="For">
+          <select
+            value={m.system}
+            onChange={(e) => {
+              const system = e.target.value as BodySystem;
+              setM({ ...m, system, eye: system === "eyes" ? "right" : "not_applicable" });
+            }}
+          >
+            {tracked.map((s) => (
+              <option key={s} value={s}>{SYSTEM_LABELS[s]}</option>
+            ))}
+          </select>
+        </Field>
+      )}
       <div className="grid-2">
         <Field label="Name"><input type="text" value={m.name} onChange={(e) => setM({ ...m, name: e.target.value })} /></Field>
         <Field label="Type">
@@ -163,14 +180,21 @@ export function MedicationModal({ onClose }: { onClose: () => void }) {
         </Field>
       </div>
       <div className="grid-2">
-        <Field label="Eye">
-          <select value={m.eye} onChange={(e) => setM({ ...m, eye: e.target.value as Eye })}>
-            <option value="right">Right Eye (OD)</option>
-            <option value="left">Left Eye (OS)</option>
-            <option value="both">Both Eyes (OU)</option>
-          </select>
-        </Field>
-        <Field label="Dose"><input type="text" value={m.dose} onChange={(e) => setM({ ...m, dose: e.target.value })} placeholder="e.g. 1 drop" /></Field>
+        {m.system === "eyes" ? (
+          <Field label="Eye">
+            <select value={m.eye} onChange={(e) => setM({ ...m, eye: e.target.value as Eye })}>
+              <option value="right">Right Eye (OD)</option>
+              <option value="left">Left Eye (OS)</option>
+              <option value="both">Both Eyes (OU)</option>
+            </select>
+          </Field>
+        ) : (
+          <div className="field">
+            <span className="field-label">Eye</span>
+            <p className="muted" style={{ margin: "10px 0 0" }}>Not eye-specific</p>
+          </div>
+        )}
+        <Field label="Dose"><input type="text" value={m.dose} onChange={(e) => setM({ ...m, dose: e.target.value })} placeholder={m.system === "eyes" ? "e.g. 1 drop" : "e.g. 5 mg"} /></Field>
       </div>
       <div className="grid-2">
         <Field label="Frequency"><input type="text" value={m.frequency} onChange={(e) => setM({ ...m, frequency: e.target.value })} placeholder="e.g. 4× daily" /></Field>
@@ -193,6 +217,7 @@ export function MedicationModal({ onClose }: { onClose: () => void }) {
               name: m.name.trim(),
               kind: m.kind as Medication["kind"],
               eye: m.eye,
+              body_system: m.system === "eyes" ? undefined : m.system,
               dose: m.dose || undefined,
               frequency: m.frequency || undefined,
               start_date: m.start_date,

@@ -284,12 +284,12 @@ function Detail({
         )}
       </dl>
 
-      <Chart series={series} markers={numbered} />
+      <Chart series={series} markers={numbered} markerListId={`${id}-events`} />
 
       {numbered.length > 0 && points.length > 1 && (
         <div className="eyedash-events">
           <h4>Treatment dates in this period</h4>
-          <ol role="list">
+          <ol role="list" id={`${id}-events`}>
             {numbered.map((m) => (
               <li key={m.n}>
                 <span className="event-n" aria-hidden="true">

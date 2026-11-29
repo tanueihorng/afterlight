@@ -79,6 +79,59 @@ export const EN = {
   "nav.appointments": "Appointments",
   "nav.visualize": "Visualize",
   "nav.settings": "Settings",
+  "nav.overview": "Overview",
+  "settings.systems_title": "Parts of the body you keep a record of",
+  "settings.systems_intro":
+    "Afterlight began with the eyes. Choose anything else you want to record; what you leave off never appears. Turning one off hides it and keeps everything already recorded.",
+  "overview.title": "Overview",
+  "overview.sub":
+    "What you track, as it was recorded: the latest value, its date and who recorded it, with your own earlier values. Afterlight does not say whether a value is good or bad. That is for your clinician.",
+  "overview.systems": "Part of the body",
+  "overview.tracking": "What you're tracking",
+  "overview.not_recorded": "Not recorded",
+  "overview.nothing_yet": "Nothing in the record yet",
+  "overview.readings": "{n} readings",
+  "overview.reading": "1 reading",
+  "overview.chart_title": "Over time",
+  "overview.chart_pick": "Show",
+  "overview.chart_empty":
+    "Nothing to chart yet. When a value is recorded more than once it appears here, with treatments marked on the dates they happened.",
+  "overview.report": "View full report",
+  "overview.add": "Add a reading",
+  "overview.eyes_hero": "A generic eye, for orientation",
+  "overview.explore": "Explore the model eye",
+  "overview.heart_hero": "Latest blood pressure",
+  "overview.heart_none":
+    "No blood pressure in the record yet. Readings you add, or bring in later from a file you export yourself, appear here.",
+  "overview.next_visit": "Next visit",
+  "overview.no_visit": "None booked in the record",
+  "overview.eyes_hero_sub":
+    "A generic model of a human eye, cut through the middle, to help you follow what your clinician describes.",
+  "overview.readings_label": "Readings in the record",
+  "overview.markers_title": "Treatments on these dates",
+  "overview.markers_none":
+    "No medicines or procedures in the record for this. When there are, they are numbered here and under the chart on the dates they happened.",
+  "overview.marker_outside": "outside the dates of these readings",
+  "overview.first": "First recorded",
+  "overview.latest": "Latest",
+  "overview.lowest": "Lowest",
+  "overview.highest": "Highest",
+  "overview.one_reading": "One reading so far",
+  "overview.own_range": "Between your own lowest and highest",
+  "overview.report_tile":
+    "Your appointment brief can include these eye readings, with their dates and who recorded them: tick “Recorded numbers over this period” when you prepare it.",
+  "overview.report_tile_heart":
+    "Your appointment brief covers your eyes only for now. It does not include these heart readings; they stay here, with their dates and who recorded them.",
+  "overview.open_charts": "All charts",
+  "overview.view_details": "View details",
+  "overview.zoom_in": "Zoom in",
+  "overview.zoom_out": "Zoom out",
+  "overview.fullscreen": "Full screen",
+  "overview.readout": "Latest reading",
+  "overview.readout_arc":
+    "The filled part of the arc shows where the latest reading sits between your own lowest and highest. It is not a scale of good or bad.",
+  "overview.heart_note":
+    "Afterlight has no explanations for heart and circulation yet. It keeps the numbers and when they were taken; what they mean is for your clinician.",
 
   /* ------------------------------------------------------------ provenance */
 
