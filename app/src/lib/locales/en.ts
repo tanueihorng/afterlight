@@ -119,7 +119,9 @@ export const EN = {
   "overview.one_reading": "One reading so far",
   "overview.own_range": "Between your own lowest and highest",
   "overview.report_tile":
-    "Your appointment brief gathers these values with their dates and who recorded them, ready to show your clinician.",
+    "Your appointment brief can include these eye readings, with their dates and who recorded them: tick “Recorded numbers over this period” when you prepare it.",
+  "overview.report_tile_heart":
+    "Your appointment brief covers your eyes only for now. It does not include these heart readings; they stay here, with their dates and who recorded them.",
   "overview.open_charts": "All charts",
   "overview.view_details": "View details",
   "overview.zoom_in": "Zoom in",

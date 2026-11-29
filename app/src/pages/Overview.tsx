@@ -112,7 +112,8 @@ export default function Overview() {
             <section className="ovx-report" aria-labelledby="ov-report-title">
               <div className="ovx-report-art" aria-hidden="true" />
               <h2 id="ov-report-title" className="ovx-report-text">
-                {t("overview.report_tile")}
+                {/* The brief carries eye readings only; the tile must not promise more than it holds. */}
+                {t(system === "eyes" ? "overview.report_tile" : "overview.report_tile_heart")}
               </h2>
               <button className="ovx-report-btn" onClick={() => nav("appointments")}>
                 {t("overview.report")}

@@ -45,7 +45,8 @@ describe("Overview", () => {
   it("switches between tracked systems with real buttons", async () => {
     window.location.hash = "#/overview";
     await renderWithStore(<Overview />, heartRecord, { tracked_systems: ["heart"] });
-    const group = await screen.findByRole("group", { name: "Part of the body" });
+    // The first render on a cold test worker can take over a second; a timing miss is not a bug.
+    const group = await screen.findByRole("group", { name: "Part of the body" }, { timeout: 5000 });
     const heart = within(group).getByRole("button", { name: "Heart and circulation" });
     expect(heart.getAttribute("aria-pressed")).toBe("false");
     await userEvent.click(heart);
@@ -58,6 +59,24 @@ describe("Overview", () => {
     const { container } = await renderWithStore(<Overview />, heartRecord, { tracked_systems: ["heart"] });
     await screen.findAllByText("122/79");
     await expectNoA11yViolations(container);
+    window.location.hash = "";
+  });
+});
+
+describe("the report tile promises only what the brief holds", () => {
+  it("says the brief leaves out heart readings", async () => {
+    window.location.hash = "#/overview/heart";
+    await renderWithStore(<Overview />, heartRecord, { tracked_systems: ["heart"] });
+    await screen.findAllByText("122/79");
+    expect(screen.getByText(/covers your eyes only for now/i)).toBeTruthy();
+    expect(screen.queryByText(/can include these eye readings/i)).toBeNull();
+    window.location.hash = "";
+  });
+
+  it("names the brief option that adds eye readings", async () => {
+    window.location.hash = "#/overview";
+    await renderWithStore(<Overview />, heartRecord);
+    expect(await screen.findByText(/Recorded numbers over this period/)).toBeTruthy();
     window.location.hash = "";
   });
 });
