@@ -18,6 +18,8 @@ app/public/EyeExplorer.html
 # playwright
 app/test-results/
 app/playwright-report/
+app/e2e-results.json
+app/shard-tests.txt
 app/blob-report/
 
 # Assembled for publishing; built from app/dist by scripts/build-site.mjs
@@ -31,6 +33,8 @@ app/scripts/debug-*.mjs
 
 # promo master (72 MB); the compressed promo/afterlight-intro-web.mp4 is committed
 promo/afterlight-intro.mp4
+app/memory.log
+app/browser.log
 
 # third-party design references (© their owners); local only, never committed
 docs/vision-board/

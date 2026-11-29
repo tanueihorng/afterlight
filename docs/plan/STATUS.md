@@ -24,14 +24,57 @@ marked blocked.
 | 13 | Browser rendering and solid interactive sections | done | phase-11-baseline-contract | 2026-09-13 | Scene rebuilt on the model: capped sections, vessel tubes, live appearance; verify clean (570 tests, 7 engine e2e); evidence in docs/eye-realism/phase-13-browser.md |
 | 14 | Interactive cornea, retina and layer inspection | done | phase-11-baseline-contract | 2026-09-13 | Cutaway default, accessible structure list, picking, focus-on-request, labelled layer magnification, in-place reset; copy registered for clinical review; verify clean |
 | 15 | Bring the original explorer to the same model quality | done | phase-11-baseline-contract | 2026-09-13 | Model embedded via generated adapter block; primitives replaced, lids removed, cut caps live; regression matrix in docs/eye-realism/phase-15-explorer.md |
-| 16 | Visual review, performance and offline completion gate | done, one capture-tooling gap | phase-11-baseline-contract | 2026-09-13 | Muscle-cone apex corrected (real defect from phase 12), 12 MB cap enforced, 32 settled final captures, acceptance report at docs/eye-realism/acceptance.md; report JSON incomplete (last phone click intercepted) — recorded |
+| 16 | Visual review, performance and offline completion gate | done, one capture-tooling gap | phase-11-baseline-contract | 2026-09-13 | Muscle-cone apex corrected (real defect from phase 12), 12 MB cap enforced, 32 settled final captures, acceptance report at docs/eye-realism/acceptance.md; report JSON incomplete (last phone click intercepted) — closed 2026-11-18 by a full rerun, see acceptance.md |
 | 17 | Body-ready model, heart pilot, overview dashboard | done, pending review | phase-17-body-dashboard | 2026-10-31 | Overview page (hero + rail + chart with treatment markers), heart readings entered by hand, tracked systems in Settings; no migration. **Reviewer subagents not run; heart clinical-review pack not written**; Apple Health import is next |
+| 18 | Native dialog and popover | done | phase-18-native-dialog | 2026-11-16 | 5 overlays on `<dialog>`+`showModal()`, header menus on `popover="auto"`; verify 721 tests; 164 e2e pass desktop + iPhone WebKit |
+| 19 | My Eyes dashboard (clinical-dashboard look, eyes only) | done, pending clinical review | chore/loose-ends | 2026-11-18 | Measurement cards placed against the person's own readings, trend chart with numbered treatment dates; acuity notes rewritten; a11y + clinical-copy reviews applied |
 
 ## Log
 
 Newest first. One line per meaningful event: phase started, phase finished, invariant changed,
 scope cut, or a decision a future agent would otherwise have to re-derive.
 
+- **2026-11-18** — Phase 16's capture-tooling gap closed: the script records a failing section
+  instead of aborting, and a full rerun wrote `capture-report.json` (32 shots, phone explorer
+  complete, offline checks pass). Four explorer cut-slider shots did not settle on desktop or
+  phone under load; recorded in `docs/eye-realism/acceptance.md`.
+- **2026-11-18** — **My Eyes dashboard (19) done, pending clinical review.** At the user's
+  request the "clinical dashboard" look comes to the eye app, eyes only (AI assistant and
+  whole-body stay parked). Top of My Eyes: a card per eye measurement (`lib/eyedash.ts`) with a
+  bar between the person's own lowest and highest readings taken the same way, never a
+  reference range; the chosen one over time with numbered treatment dates (procedures, medicine
+  start/stop, latest injection) drawn on `Chart` and listed in words. Clinical-copy review: six
+  must-fixes applied — notably the acuity notes, which stated logMAR arithmetic ("0.9 lower than
+  the first", backwards to a reader) and now name the largest- and smallest-letter readings with
+  dates; bare logMAR/decimal values are now plotted using the unit the person recorded. A11y
+  review applied: selection said in words ("Showing") not by outline, focus moves to the chart in
+  one column, badges never overlap (new rows), chart re-measures on text-size change, contrast
+  fixes. **Needs a clinician:** the acuity sentence wording, "same acuity, written as 6/6 and
+  20/20", plotting bare logMAR/decimal, the coarse-left/fine-right bar direction, and whether
+  `cycle_number` names the injection on `last_given`. Also on this branch: a dialog opened from a
+  header-menu item now returns focus to the visible menu button; search landmarks named; phone
+  shortcut row shows its scrollbar; a duplicate reduced-motion block removed.
+
+- **2026-11-16** — Sheet edge contrast fixed: `.sheet` drew its border in the translucent
+  `--glass-edge` (about 1.6:1 against the dimmed page in the dark theme); it now uses `--border`
+  like `.modal`, and `contrast.test.ts` checks every dialog's edge against the dim in all four
+  themes.
+- **2026-11-16** — **Phase 18 done.** `Modal`, `Sheet`, the command palette, onboarding and
+  the presentation view are native `<dialog>`s via `useNativeDialog` (ui.tsx); the hand-written
+  Tab trap, Escape stack, `role`/`aria-modal`, backdrop-dismiss button and the shell's `inert`
+  toggle are gone. Header menus are `popover="auto"`, placed from their button (anchor
+  positioning is Safari 27 only). Focus now starts on the first field or the heading, never a
+  button (the a11y review found Delete took focus in the drawing and imaging detail views).
+  Onboarding uses `closedby="none"` and reopens with focus restored if a browser closes it.
+  A dev-only bug was caught in the browser: StrictMode's remount let a queued `close` dismiss the
+  reopened dialog; fixed and tested. Print now hides open dialogs, so Print from presentation
+  prints the whole brief. `npm run verify` clean (721 tests); 164 dialog-touching e2e tests pass
+  on desktop Chromium and iPhone WebKit (8 expected skips). One earlier phone run failed a 44px
+  target check at 43.99997px during the entry animation; it passed on rerun — a sub-pixel timing
+  artefact, left unaltered. **Not done:** a menu item that opens a Modal would lose focus
+  return (no caller does this today); no real-device VoiceOver pass.
+- **2026-11-16** — Phase 18 started: overlays move to native `<dialog>`/`popover`. Numbered 18
+  because 17 is the body dashboard on its own branch.
 - **2026-10-31** — Phase 17 finished. `npm run verify` clean (729 tests). Checked in the browser at desktop and phone width with demo data plus two blood pressure readings and a heart medicine. Not done: reviewer subagents, the heart clinical-review pack (explainers, emergency sentence), a stored body location on symptoms and diagnoses, a brief scoped by system.
 - **2026-10-31** — Phase 17 started on `phase-17-body-dashboard` (branched from `fix/stored-provenance`). Body system is derived from measurement kind, not stored, so no migration.
 - **2026-09-23** — Existing-feature reliability and usability pass finished. Fixed committed-write

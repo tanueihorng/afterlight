@@ -302,15 +302,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-  }
-}
-
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -608,27 +599,33 @@ button {
   border-color: var(--border);
 }
 
-.popover-anchor {
-  position: relative;
-}
-
+/* A native popover="auto" in the top layer. Popover (Chrome.tsx) sets top and left/right from
+   its button, so the UA's centring (inset: 0; margin: auto) is reset here. */
 .popover {
-  position: absolute;
-  top: calc(100% + 10px);
-  right: 0;
-  z-index: 60;
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  color: var(--text);
   min-width: 250px;
   padding: 8px;
   border-radius: 22px;
-  display: grid;
   gap: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Only while open: an unconditional display would override the UA's display: none and leave a
+   closed popover on screen. */
+.popover:popover-open {
+  display: grid;
   animation: pop-in 0.35s cubic-bezier(0.25, 0.8, 0.25, 1);
 }
 
 .popover.center {
-  right: auto;
-  left: 50%;
   transform: translateX(-50%);
+}
+
+.popover.center:popover-open {
   animation-name: pop-in-center;
 }
 
@@ -705,9 +702,15 @@ button {
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
   gap: 4px;
-  padding: 4px;
+  /* Room for the focus ring, which sits on the button's edge here rather than 2px out, so it
+     never spills past the pill (the high-contrast themes use a 4px ring). */
+  padding: calc(var(--focus-width) + 1px);
   border-radius: 999px;
   background: var(--accent-soft);
+}
+
+.seg button:focus-visible {
+  outline-offset: 0;
 }
 
 .seg button {
@@ -844,8 +847,9 @@ button {
   margin-top: 16px;
 }
 
+/* A heading, not small print: --fs-sm, the smallest size that may carry meaning. */
 .card-title {
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--text-3);
@@ -927,11 +931,6 @@ summary {
   outline: var(--focus-width) solid var(--focus-ring);
   outline-offset: 2px;
   border-radius: 4px;
-}
-
-/* A control that only exists for the mouse must not be a keyboard trap or a target. */
-.backdrop-dismiss {
-  min-height: 0;
 }
 
 .skip-link {
@@ -1177,7 +1176,8 @@ input[type="range"] {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: var(--fs-xs);
+  /* Provenance is meaning, so a badge is never small print. */
+  font-size: var(--fs-sm);
   letter-spacing: 0.04em;
   padding: 3px 10px;
   border-radius: 99px;
@@ -1362,29 +1362,57 @@ input[type="range"] {
 
 /* ---------- modal ---------- */
 
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
+/* Native <dialog>s opened with showModal() (useNativeDialog in ui.tsx). They sit in the top
+   layer, so no z-index; the dim is the ::backdrop. Never set display on a dialog without [open]:
+   it would override the closed state. */
+dialog {
+  color: var(--text);
+}
+
+dialog:modal {
+  /* Scrolling inside a dialog never chains to the page behind it. */
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
   background: rgba(4, 6, 10, 0.7);
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: 6vh 20px 40px;
-  z-index: 60;
-  overflow-y: auto;
+  /* ::backdrop is not a scroll container by default and would ignore overscroll-behavior;
+     overflow: hidden makes it one, so a scroll over the dim does not move the page either. */
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+dialog.onboarding::backdrop {
+  background: rgba(4, 6, 10, 0.88);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Entry only: React unmounts a dialog to close it, so there is no exit state to animate. */
+  :root:not([data-motion="reduced"]) :is(.modal, .sheet, .palette)[open] {
+    transition:
+      opacity 0.2s ease-out,
+      translate 0.2s ease-out;
+  }
+
+  @starting-style {
+    :root:not([data-motion="reduced"]) :is(.modal, .sheet, .palette)[open] {
+      opacity: 0;
+      translate: 0 8px;
+    }
+  }
 }
 
 .modal {
-  /* Positioned, so it paints above the fixed backdrop-dismiss button. Without this the dismiss
-     layer sits on top of the dialog and swallows clicks meant for its own controls — the dialog
-     looks fine and simply does not respond. */
-  position: relative;
-  z-index: 1;
+  /* Top-aligned like a page, not centred: a tall form starts where people read. */
+  margin: 6vh auto auto;
+  width: calc(100% - 40px);
+  max-height: calc(100vh - 6vh - 40px);
+  max-height: calc(100dvh - 6vh - 40px);
+  overflow-y: auto;
   background: var(--bg-elev);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
-  width: 100%;
   max-width: 640px;
   padding: 24px 26px;
 }
@@ -1537,7 +1565,8 @@ input[type="range"] {
 }
 
 .draw-disclaimer {
-  font-size: var(--fs-xs);
+  /* It says a drawing is not a clinical image: the record's own boundary, not a caption. */
+  font-size: var(--fs-sm);
   color: var(--text-3);
   margin-top: 10px;
   font-style: italic;
@@ -1721,26 +1750,22 @@ input[type="range"] {
 
 /* ---------- command palette (search / ask my records) ---------- */
 
-.palette-backdrop {
-  align-items: flex-start;
-  padding-top: 10vh;
-}
-
 .palette {
-  width: 100%;
+  margin: 10vh auto auto;
+  padding: 0;
+  width: calc(100% - 40px);
   max-width: 760px;
   background: var(--bg-elev);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   overflow: hidden;
-  display: flex;
   flex-direction: column;
   max-height: 78vh;
-  /* Positioned, like .modal, so it paints above the fixed backdrop-dismiss button — without
-     this the dismiss layer swallows every click and the palette only works by keyboard. */
-  position: relative;
-  z-index: 1;
+}
+
+.palette[open] {
+  display: flex;
 }
 
 .palette-tabs {
@@ -1861,7 +1886,8 @@ input[type="range"] {
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
-  font-size: var(--fs-xs);
+  /* A hit's date and source; often its only date. */
+  font-size: var(--fs-sm);
 }
 
 .palette-foot {
@@ -1883,7 +1909,8 @@ input[type="range"] {
 }
 
 .ask-interpretation {
-  font-size: var(--fs-xs);
+  /* How the question was read: the person needs it to judge the answer. */
+  font-size: var(--fs-sm);
   letter-spacing: 0.04em;
   margin-bottom: 10px;
 }
@@ -1902,7 +1929,8 @@ input[type="range"] {
 }
 
 .ask-citations-title {
-  font-size: var(--fs-xs);
+  /* Names where an answer came from, as a heading. */
+  font-size: var(--fs-sm);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--text-3);
@@ -1928,11 +1956,19 @@ input[type="range"] {
 /* ---------- present mode (appointment brief, fullscreen) ---------- */
 
 .present {
-  position: fixed;
-  inset: 0;
-  z-index: 80;
+  /* A full-screen native dialog: undo the UA's centred, padded, bordered box. */
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  color: var(--text);
   background: var(--bg);
   overflow-y: auto;
+  /* Keeps scrolling here from reaching the brief underneath. Not a body overflow lock: that
+     drops the page scrollbar, shifts the layout and can jump the brief's scroll position. */
+  overscroll-behavior: contain;
   padding: 40px 6vw 80px;
 }
 
@@ -1960,17 +1996,6 @@ input[type="range"] {
   justify-content: flex-end;
   padding: 0 0 18px;
   background: linear-gradient(var(--bg) 70%, transparent);
-}
-
-/* Backdrop dismissal is a mouse convenience; it is hidden from assistive tech,
-   which closes dialogs with Escape or the explicit close button. */
-.backdrop-dismiss {
-  position: fixed;
-  inset: 0;
-  background: none;
-  border: none;
-  padding: 0;
-  cursor: default;
 }
 
 .kv-table {
@@ -2047,29 +2072,22 @@ input[type="range"] {
   color: var(--text-2);
 }
 
-.sheet-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 70;
-  background: rgba(4, 6, 10, 0.7);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-}
-
 .sheet {
+  padding: 0;
   background: var(--bg-elev);
-  border: 1px solid var(--glass-edge);
+  /* --border, like .modal: the translucent glass edge measured about 1.6:1 against the dimmed
+     page in the dark theme, too faint to see where the sheet ends. */
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
-  width: 100%;
+  width: calc(100% - 40px);
   max-width: 520px;
   max-height: 85vh;
-  display: flex;
   flex-direction: column;
-  position: relative;
-  z-index: 1;
+}
+
+.sheet[open] {
+  display: flex;
 }
 
 .sheet-grip {
@@ -2218,16 +2236,13 @@ input[type="range"] {
   }
 
   /* Dialogs become sheets: anchored to the bottom, within thumb reach. */
-  .sheet-backdrop,
-  .modal-backdrop {
-    align-items: flex-end;
-    padding: 0;
-  }
-
   .sheet,
   .modal {
+    margin: auto auto 0;
+    width: 100%;
     max-width: none;
     max-height: 88vh;
+    max-height: 88dvh;
     border-radius: var(--radius) var(--radius) 0 0;
     border-bottom: none;
     padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
@@ -2571,7 +2586,8 @@ input[type="range"] {
 
 .brief-identifier {
   text-align: right;
-  font-size: var(--fs-xs);
+  /* Who the brief belongs to, so a clinic can match it. */
+  font-size: var(--fs-sm);
   color: var(--text-3);
   margin-bottom: 6px;
 }
@@ -2601,7 +2617,8 @@ input[type="range"] {
 }
 
 .brief-bucket {
-  font-size: var(--fs-xs);
+  /* Section headings of the brief. */
+  font-size: var(--fs-sm);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--accent-strong);
@@ -2628,7 +2645,8 @@ input[type="range"] {
 
 .qr-card-text {
   white-space: pre-wrap;
-  font-size: var(--fs-xs);
+  /* The exact text the QR card carries: content, not a caption. */
+  font-size: var(--fs-sm);
   background: var(--bg);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-sm);
@@ -3196,7 +3214,8 @@ a:hover {
 }
 
 .meas-meta {
-  font-size: var(--fs-xs);
+  /* The latest acuity's date and source, or that there is none: missing shown as missing. */
+  font-size: var(--fs-sm);
   color: var(--text-3);
   display: flex;
   flex-wrap: wrap;
@@ -3236,7 +3255,8 @@ a:hover {
 
 .recent-when {
   font-family: var(--font-mono);
-  font-size: var(--fs-xs);
+  /* When each recent entry happened. */
+  font-size: var(--fs-sm);
   color: var(--text-3);
   padding-top: 3px;
 }
@@ -3296,8 +3316,8 @@ a:hover {
   line-height: 1.1;
 }
 
-/* Shortcuts: a compact row of glass pills under the greeting. On a phone the row scrolls
-   sideways inside itself; the page never does. */
+/* Shortcuts: a compact row of glass pills under the greeting. On a phone they sit two by two,
+   so all four are on screen at once; a row that scrolled sideways hid half of them. */
 .quick {
   display: flex;
   flex-wrap: wrap;
@@ -3395,19 +3415,20 @@ a:hover {
 
 @media (max-width: 760px) {
   .quick {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    margin: -8px -16px 18px;
-    padding: 2px 16px 8px;
-    scrollbar-width: none;
-  }
-  .quick::-webkit-scrollbar {
-    display: none;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin: -8px 0 18px;
   }
   .quick-btn {
-    flex: none;
-    scroll-snap-align: start;
+    min-width: 0;
+    padding-right: 12px;
+    border-radius: 26px;
+  }
+  /* Two to a row is narrow: a title wraps rather than running out of its pill. */
+  .quick-title {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   .quick-hint {
     display: none;
@@ -3466,6 +3487,339 @@ a:hover {
 }
 .chart-box svg {
   display: block;
+}
+
+/* ---------------------------------------------------------------- My Eyes dashboard
+   Cards on the left, the chosen measurement over time on the right; one column on a phone.
+   Bars and marks are placed against the person's own readings, and nothing here is coloured to
+   mean good or bad: the accent marks "this one", never a verdict. */
+
+.eyedash {
+  margin-bottom: 16px;
+}
+
+.eyedash-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.eyedash-head .card-title {
+  margin: 0;
+}
+
+.eyedash-head .seg {
+  min-width: min(100%, 260px);
+}
+
+.eyedash-head .seg button {
+  min-height: var(--target);
+}
+
+.eyedash-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.eyedash-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.measure {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  min-height: var(--target);
+  padding: 14px 16px;
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-sm);
+  /* The more opaque glass: on the plain one, the aura behind can lift small grey text below 4.5:1. */
+  background: var(--glass-2);
+  box-shadow: inset 0 1px 0 var(--glass-hi);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+
+button.measure {
+  cursor: pointer;
+  /* A pressable card has a visible edge; the plain "Not recorded" card keeps the faint one. */
+  border-color: var(--border);
+}
+
+/* Selected: a solid bar on the leading edge and the word "Showing" — never an outline, which is
+   what focus looks like. */
+button.measure[aria-current="true"] {
+  box-shadow:
+    inset 6px 0 0 var(--accent-strong),
+    inset 0 1px 0 var(--glass-hi);
+  padding-left: 22px;
+}
+
+.measure-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+
+.measure-showing {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.measure-chev {
+  font-size: var(--fs-lg);
+  line-height: 1;
+  color: var(--text-2);
+}
+
+.measure.missing {
+  border-style: dashed;
+}
+
+.measure-title {
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.measure-value {
+  font-family: var(--font-display);
+  font-size: var(--fs-xl);
+  font-weight: 600;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.measure-value.muted {
+  font-family: var(--font-ui);
+  font-size: var(--fs-base);
+  font-weight: 500;
+}
+
+.measure-how {
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.measure-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+
+.range {
+  display: grid;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.range-track {
+  position: relative;
+  display: block;
+  /* Inset by half the mark, so a reading at either end stays inside the card. */
+  margin: 0 8px;
+  height: 4px;
+  border-radius: 999px;
+  /* Strong enough to see where the bar ends (3:1 and up in every theme). */
+  background: var(--text-3);
+}
+
+.range-mark {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  translate: -50% -50%;
+  background: var(--accent-strong);
+  border: 3px solid var(--bg-elev);
+}
+
+.range-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.range-none .range-track {
+  background: none;
+  border-top: 2px dashed var(--text-3);
+  height: 0;
+}
+
+.eyedash-detail {
+  min-width: 0;
+  padding: 18px 20px;
+  border-radius: var(--radius-sm);
+  background: var(--glass-2);
+  border: 1px solid var(--glass-edge);
+}
+
+.eyedash-detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.eyedash-detail-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0;
+  font-size: var(--fs-lg);
+}
+
+.date-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-edge);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 16px 0 4px;
+}
+
+.pair > div {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  /* An edge, not a tinted fill: the tint pulled the date and source badge below 4.5:1. */
+  border: 1px solid var(--border-soft);
+}
+
+.pair .muted {
+  color: var(--text-2);
+}
+
+.pair dt {
+  font-size: var(--fs-sm);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.pair dd {
+  margin: 4px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: var(--fs-sm);
+}
+
+.pair-value {
+  flex-basis: 100%;
+  font-family: var(--font-display);
+  font-size: var(--fs-2xl);
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.eyedash-events h4 {
+  margin: 8px 0;
+  font-size: var(--fs-base);
+}
+
+.eyedash-events ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.eyedash-events li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.event-n {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.75em;
+  height: 1.75em;
+  border-radius: 50%;
+  border: 1px solid var(--text-3);
+  background: var(--bg-elev2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.event-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.eyedash-fine {
+  margin: 12px 0 0;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+
+@media (min-width: 901px) and (min-height: 820px) {
+  /* The cards stay in reach while the chart and its treatments scroll past — only on a screen
+     tall enough to hold them, or the last card would be stuck out of sight. */
+  .eyedash-cards {
+    position: sticky;
+    top: 96px;
+  }
+}
+
+@media (max-width: 900px) {
+  .eyedash-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .eyedash-cards {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 18em), 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .eyedash-cards,
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .eyedash-detail {
+    padding: 14px;
+  }
 }
 
 /* ---------- overview: the vision-board look ----------

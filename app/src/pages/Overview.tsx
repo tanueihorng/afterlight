@@ -187,7 +187,11 @@ export default function Overview() {
               {shown ? (
                 <>
                   <p className="visually-hidden">{describe(shown).summary}</p>
-                  <Chart series={shown} markers={markers} variant="soft" listMarkers={false} />
+                  <Chart
+                    series={shown}
+                    markers={markers.map((m, i) => ({ date: m.date, n: i + 1 }))}
+                    variant="soft"
+                  />
                   {facts && (
                     <dl className="ovx-stats">
                       <Stat label={t("overview.latest")} point={facts.latest} />
